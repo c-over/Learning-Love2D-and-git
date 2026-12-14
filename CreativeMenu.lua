@@ -100,8 +100,8 @@ function CreativeMenu.mousepressed(x, y, button)
                 -- 这里简单处理：放入当前选中的快捷栏位? 没有选中概念。
                 -- 放入第1格
                 CreativeManager.hotbar[1] = key
-                if require("game_ui").addFloatText then
-                    require("game_ui").addFloatText("已放入快捷栏 [1]", vx, vy, {0,1,0})
+                if require("ui.floats").add then
+                    require("ui.floats").add("已放入快捷栏 [1]", vx, vy, {0,1,0})
                 end
             end
         end

@@ -346,6 +346,48 @@ function SelfTest.run()
         Grid.hoveredSlotIndex = nil
     end)
 
+    -- HUD 快捷栏：数字键与鼠标点击必须落到同一格
+    checkAction("hotbar input", function()
+        local App = require("core.app")
+        local Coords = require("ui.coords")
+        local HUD = require("ui.hud")
+        local Hotbar = require("ui.hud.hotbar")
+
+        App.switchTo("game")
+        for _ = 1, 4 do App.update(1 / 60) end
+        App.draw()
+
+        if not HUD.keypressed("1") then error('数字键 1 没被快捷栏接收') end
+
+        local totalW = Hotbar.SLOTS * (Hotbar.SLOT_SIZE + Hotbar.SLOT_MARGIN)
+        local startX = (Coords.virtualWidth - totalW) / 2
+        local startY = Coords.virtualHeight - Hotbar.SLOT_SIZE - 10
+        local x, y = Coords.toScreen(startX + Hotbar.SLOT_SIZE / 2, startY + Hotbar.SLOT_SIZE / 2)
+
+        if not HUD.mousepressed(x, y, 1) then error("点第 1 格没有命中快捷栏") end
+
+        -- 鼠标停在格子上时 isHovering 必须为真（game.lua 靠它避免误挖矿）
+        local sx, sy = Coords.toScreen(startX + 2, startY + 2)
+        love.mouse.setPosition(sx, sy)
+        App.draw()
+        if not HUD.isHovering then error("悬停快捷栏时 isHovering 为 false") end
+        love.mouse.setPosition(0, 0)
+        App.draw()
+        if HUD.isHovering then error("鼠标移开快捷栏后 isHovering 仍为 true") end
+    end)
+
+    -- 创造模式的 HUD 走的是另一套快捷栏（地图素材），单独跑一遍
+    checkAction("creative hud", function()
+        local App = require("core.app")
+        App.flags.creative = true
+        require("CreativeManager").init()
+        App.switchTo("game")
+        for _ = 1, 4 do App.update(1 / 60) end
+        App.draw()
+        App.flags.creative = false
+        App.draw()
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

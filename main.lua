@@ -11,7 +11,7 @@ local Player        = require("player")
 local Inventory     = require("inventory")
 local ItemManager   = require("ItemManager")
 local Game          = require("game")
-local GameUI        = require("game_ui")
+local Floats  = require("ui.floats")
 local GameOver      = require("gameover")
 local PauseMenu     = require("PauseMenu")
 local Crafting      = require("Crafting")
@@ -85,13 +85,13 @@ function love.load(args)
     Settings.init(App.audio.music)
 
     -- 与场景无关、每帧都要跑的系统
-    App.addGlobalUpdate(GameUI.update)
+    App.addGlobalUpdate(Floats.update)
     App.addGlobalUpdate(EffectManager.update)
     App.addGlobalUpdate(Player.updateBuffs)
 
     -- 场景之上的公共图层：调试面板 → 飘字（顺序与旧 main 一致）
     App.addDrawHook(DebugOverlay.draw)
-    App.addDrawHook(GameUI.drawFloatTexts)
+    App.addDrawHook(Floats.draw)
 
     -- 调试工具需要拦截鼠标点击时先经过它
     App.mouseGuard = DebugOverlay.mousepressed

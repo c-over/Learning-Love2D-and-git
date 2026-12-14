@@ -5,7 +5,7 @@ local Coords = require("ui.coords")
 local ItemManager = require("ItemManager")
 local Grid = require("ui.grid")
 local Crafting = require("Crafting")
-local GameUI = require("game_ui")
+local Floats = require("ui.floats")
 local S = require("ui.pause.shared")
 
 local Craft = { gridConfig = "menu_craft_bag" }
@@ -118,11 +118,11 @@ function Craft.click(pm, vx, vy, button, isShift)
     end
 
     local tipX, tipY = Coords.virtualWidth / 2 - 50, 60
-    if GameUI.addFloatText then
+    if Floats.add then
         if success > 0 then
-            GameUI.addFloatText("制作成功 x" .. success, tipX, tipY, { 0, 1, 0 })
+            Floats.add("制作成功 x" .. success, tipX, tipY, { 0, 1, 0 })
         else
-            GameUI.addFloatText(failReason, tipX, tipY, { 1, 0, 0 })
+            Floats.add(failReason, tipX, tipY, { 1, 0, 0 })
         end
     end
     return true

@@ -8,7 +8,8 @@ Game.justRespawned = false
 local Map = require("map")
 local Core = require("core")
 local Coords = require("ui.coords")
-local GameUI = require("game_ui") 
+local Floats = require("ui.floats")
+local HUD = require("ui.hud") 
 local Debug = require("debug_utils")
 local Player = require("player")
 local Config = require("config")
@@ -95,7 +96,7 @@ function Game.load()
     Player.data.speed = Player.data.speed or 240
 
     -- 初始化 UI 按钮
-    GameUI.load()
+    HUD.load()
     -- 商人生成
     local merchantTargetX = Player.data.x + 64
     local merchantTargetY = Player.data.y
@@ -157,7 +158,7 @@ function Game.update(dt)
         Battle.enterBattle(i, monster)
     end
     -- [创造模式交互]
-    if App.flags.creative and not GameUI.isHovering then
+    if App.flags.creative and not HUD.isHovering then
         local mx, my = love.mouse.getPosition()
         local camX = Game.player.x - love.graphics.getWidth()/2
         local camY = Game.player.y - love.graphics.getHeight()/2
@@ -182,9 +183,9 @@ function Game.update(dt)
                 -- 松开左键，导出
                 if CM.selection.active then
                     local msg = CM.exportBlueprint()
-                    if require("game_ui").addFloatText then
+                    if require("ui.floats").add then
                          -- 在屏幕中间提示
-                         require("game_ui").addFloatText(msg, Game.player.x, Game.player.y-60, {1,1,0})
+                         require("ui.floats").add(msg, Game.player.x, Game.player.y-60, {1,1,0})
                     end
                     CM.selection.active = false
                 end
@@ -212,7 +213,7 @@ function Game.update(dt)
         end
     end
     -- === [核心修改] 持续挖掘逻辑 ===
-    if love.mouse.isDown(1) and not GameUI.isHovering then -- 确保没点在UI上
+    if love.mouse.isDown(1) and not HUD.isHovering then -- 确保没点在UI上
         local mx, my = love.mouse.getPosition()
         -- 转换世界坐标
         local camX = Game.player.x - love.graphics.getWidth()/2
@@ -256,7 +257,7 @@ function Game.update(dt)
         Game.miningState.active = false
         Game.miningState.timer = 0
     end
-    GameUI.update(dt)
+    -- 飘字老化由 main 注册的全局 update（Floats.update）统一处理，这里不再重复调用
     local npc = Merchant.checkCollision(Game.player, aabbOverlap)
     if npc then
         Game.nearMerchant = npc
@@ -329,11 +330,12 @@ function Game.draw()
         love.graphics.setColor(1, 1, 1)
     end
     -- 5. 最顶层：UI (菜单、状态栏)
-    GameUI.draw()
+    HUD.draw()
 end
 
 function Game.keypressed(key)
-    local GameUI = require("game_ui")
+    local Floats = require("ui.floats")
+local HUD = require("ui.hud")
 
     -- === 分支 A: 创造模式逻辑 ===
     if App.flags.creative then
@@ -351,14 +353,14 @@ function Game.keypressed(key)
         -- Ctrl + C: 导出蓝图
         if key == "c" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
             local msg = CreativeManager.exportBlueprint() -- 假设你实现了这个函数
-            if GameUI.addFloatText then
-                GameUI.addFloatText(msg, Game.player.x, Game.player.y - 60, {1, 1, 0})
+            if Floats.add then
+                Floats.add(msg, Game.player.x, Game.player.y - 60, {1, 1, 0})
             end
             return
         end
         
         -- 数字键: 切换创造模式快捷栏 (GameUI 会处理 App.flags.creative 标记)
-        if GameUI.keypressed(key) then return end
+        if HUD.keypressed(key) then return end
         
         -- ESC: 打开系统菜单 (可选，或者直接不响应)
         if key == "escape" then
@@ -379,8 +381,8 @@ function Game.keypressed(key)
     end
 
     -- 2. 快捷栏使用 (1-9, 0)
-    -- GameUI.keypressed 会解析数字键并使用对应物品
-    if GameUI.keypressed(key) then
+    -- HUD.keypressed 会解析数字键并使用对应物品
+    if HUD.keypressed(key) then
         return 
     end
 
@@ -397,7 +399,7 @@ function Game.keypressed(key)
         if CreativeManager.selection.active or CreativeManager.selectedTile then
             CreativeManager.selection.active = false
             CreativeManager.selectedTile = nil
-                if GameUI.addFloatText then GameUI.addFloatText("操作已取消", Game.player.x, Game.player.y-60, {1,1,1}) end
+                if Floats.add then Floats.add("操作已取消", Game.player.x, Game.player.y-60, {1,1,1}) end
         end
         -- 2. 如果当前是空闲状态，才打开系统菜单
         require("PauseMenu").activeTab = "system"
@@ -436,7 +438,7 @@ local function dropWood(gx, gy)
     print("砍树成功！")
 end
 function Game.mousepressed(x, y, button)
-    GameUI.mousepressed(x, y, button)
+    HUD.mousepressed(x, y, button)
 end
 
 return Game

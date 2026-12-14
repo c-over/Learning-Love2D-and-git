@@ -7,7 +7,7 @@ local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
 local Grid = require("ui.grid")
 local Config = require("config")
-local GameUI = require("game_ui")
+local Floats = require("ui.floats")
 local S = require("ui.pause.shared")
 
 local Item = { gridConfig = "menu_item_bag" }
@@ -134,13 +134,13 @@ local function openActionMenu(vx, vy, idx, item, isShift)
             if successCount > 0 then
                 -- 成功：飘在玩家头顶并回到游戏
                 local msg = (amount > 1) and ("批量使用 x" .. successCount) or lastMsg
-                if GameUI.addFloatText then
-                    GameUI.addFloatText(msg, Player.data.x, Player.data.y - 40, { 0, 1, 0 })
+                if Floats.add then
+                    Floats.add(msg, Player.data.x, Player.data.y - 40, { 0, 1, 0 })
                 end
                 App.switchTo("game")
             else
-                if GameUI.addFloatText then
-                    GameUI.addFloatText(lastMsg, vx, vy, { 1, 0, 0 })
+                if Floats.add then
+                    Floats.add(lastMsg, vx, vy, { 1, 0, 0 })
                 end
             end
             Grid.hideActionMenu()
@@ -159,8 +159,8 @@ local function openActionMenu(vx, vy, idx, item, isShift)
         table.insert(options, { text = "丢弃" .. suffix, action = function()
             local count = math.min(amount, item.count)
             Inventory:removeItem(item.id, count, def.category)
-            if GameUI.addFloatText then
-                GameUI.addFloatText("丢弃 x" .. count, vx, vy, { 1, 0.5, 0.5 })
+            if Floats.add then
+                Floats.add("丢弃 x" .. count, vx, vy, { 1, 0.5, 0.5 })
             end
             Grid.hideActionMenu()
         end })
@@ -190,7 +190,7 @@ function Item.click(pm, vx, vy, button, isShift)
             App.audio.playButton()
             Inventory:sort()
             local tipX, tipY = tipPosition()
-            if GameUI.addFloatText then GameUI.addFloatText("背包已整理", tipX, tipY, { 0, 1, 0 }) end
+            if Floats.add then Floats.add("背包已整理", tipX, tipY, { 0, 1, 0 }) end
             return true
         end
     end
@@ -200,11 +200,11 @@ function Item.click(pm, vx, vy, button, isShift)
         local b = pm.discardBtnRect
         if vx >= b.x and vx <= b.x + b.w and vy >= b.y and vy <= b.y + b.h then
             local count = Inventory:discardDuplicateEquipment()
-            if GameUI.addFloatText then
+            if Floats.add then
                 if count > 0 then
-                    GameUI.addFloatText("已丢弃 " .. count .. " 件重复装备", vx, vy, { 1, 0.5, 0.5 })
+                    Floats.add("已丢弃 " .. count .. " 件重复装备", vx, vy, { 1, 0.5, 0.5 })
                 else
-                    GameUI.addFloatText("没有重复装备", vx, vy, { 1, 1, 1 })
+                    Floats.add("没有重复装备", vx, vy, { 1, 1, 1 })
                 end
             end
             return true
@@ -232,9 +232,9 @@ function Item.click(pm, vx, vy, button, isShift)
             local ok, msg = ItemManager.use(item.id, Player)
             if ok then
                 Inventory:removeItem(item.id, 1, def.category)
-                if GameUI.addFloatText then GameUI.addFloatText(msg, vx, vy, { 0, 1, 0 }) end
+                if Floats.add then Floats.add(msg, vx, vy, { 0, 1, 0 }) end
             else
-                if GameUI.addFloatText then GameUI.addFloatText(msg, vx, vy, { 1, 0, 0 }) end
+                if Floats.add then Floats.add(msg, vx, vy, { 1, 0, 0 }) end
             end
         end
         return true

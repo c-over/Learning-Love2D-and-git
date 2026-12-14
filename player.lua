@@ -260,7 +260,7 @@ end
 -- 3. [新增] 地图模式下的 Buff 更新 (在 Game.update 调用)
 function Player.updateBuffs(dt)
     if not Player.data.buffs then return end
-    local GameUI = require("game_ui") -- 用于飘字
+    local Floats = require("ui.floats") -- 用于飘字
 
     for id, buff in pairs(Player.data.buffs) do
         -- 计时减少
@@ -273,8 +273,8 @@ function Player.updateBuffs(dt)
                 buff.tickTimer = 0
                 Player.takeDamage(buff.val)
                 -- 飘字
-                if GameUI.addFloatText then
-                    GameUI.addFloatText("中毒 -"..buff.val, Player.data.x, Player.data.y - 40, {0.6, 0, 0.8})
+                if Floats.add then
+                    Floats.add("中毒 -"..buff.val, Player.data.x, Player.data.y - 40, {0.6, 0, 0.8})
                 end
                 -- 屏幕闪烁红色提示 (可选)
             end
@@ -283,8 +283,8 @@ function Player.updateBuffs(dt)
         -- 过期移除
         if buff.timer <= 0 then
             Player.removeBuff(id)
-            if GameUI.addFloatText then
-                GameUI.addFloatText(id.." 结束", Player.data.x, Player.data.y - 60, {1, 1, 1})
+            if Floats.add then
+                Floats.add(id.." 结束", Player.data.x, Player.data.y - 60, {1, 1, 1})
             end
         end
     end

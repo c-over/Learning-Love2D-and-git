@@ -51,6 +51,16 @@ function Shots.start()
             setup = function() require("title").buttons[1].onClick() end,
         },
         {
+            scene = "game", file = "02b_game_float.png",
+            setup = function()
+                local Game = require("game")
+                local Floats = require("ui.floats")
+                if Game.player then
+                    Floats.add("飘字测试 +20", Game.player.x, Game.player.y - 40, { 1, 1, 0 })
+                end
+            end,
+        },
+        {
             scene = "menu", file = "03_menu_equip.png",
             setup = function() PauseMenu.activeTab = "equip" end,
         },

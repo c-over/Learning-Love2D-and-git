@@ -5,7 +5,7 @@ local Coords = require("ui.coords")
 local Widgets = require("ui.widgets")
 local Player = require("player")
 local MagicManager = require("MagicManager")
-local GameUI = require("game_ui")
+local Floats = require("ui.floats")
 local S = require("ui.pause.shared")
 
 local Skill = {}
@@ -92,18 +92,18 @@ function Skill.click(pm, vx, vy)
     if spell.menuUsable then
         local ok, msg = MagicManager.cast(spell.id, Player.data)
         if ok then
-            if GameUI.addFloatText then
-                GameUI.addFloatText(msg, Player.data.x, Player.data.y - 40, { 0, 1, 0 })
+            if Floats.add then
+                Floats.add(msg, Player.data.x, Player.data.y - 40, { 0, 1, 0 })
             end
             App.switchTo("game")
         else
-            if GameUI.addFloatText then
-                GameUI.addFloatText(msg, vx, vy, { 1, 0, 0 })
+            if Floats.add then
+                Floats.add(msg, vx, vy, { 1, 0, 0 })
             end
         end
     else
-        if GameUI.addFloatText then
-            GameUI.addFloatText("仅战斗可用", vx, vy, { 0.6, 0.6, 0.6 })
+        if Floats.add then
+            Floats.add("仅战斗可用", vx, vy, { 0.6, 0.6, 0.6 })
         end
     end
     return true

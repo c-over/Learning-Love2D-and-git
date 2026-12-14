@@ -1,20 +1,15 @@
 -- scenes/game.lua
-local App = require("core.app")
 local Game = require("game")
-local GameUI = require("game_ui")
 local Scene = require("core.scene")
 
+-- 注意：HUD 由 Game.draw 的最后一层统一绘制，飘字由 main 注册的全局 draw hook 统一绘制，
+-- 这里不再重复画（原来创造模式下会多画一遍 HUD 和飘字）。
 return Scene.new("game", {
     update = function(dt)
         Game.update(dt)
     end,
     draw = function()
         Game.draw()
-        -- 创造模式下 GameUI 画的是创造快捷栏，且会自己补一次飘字
-        if App.flags.creative then
-            GameUI.draw()
-            GameUI.drawFloatTexts()
-        end
     end,
     keypressed = function(key)
         Game.keypressed(key)

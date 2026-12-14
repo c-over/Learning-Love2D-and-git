@@ -646,8 +646,8 @@ function AssetViewer.mousepressed(x, y, button)
             if button == 1 then
                 -- 左键: 设置为画笔
                 CreativeManager.selectedTile = TileState.selectedName
-                if require("game_ui").addFloatText then
-                    require("game_ui").addFloatText("画笔: " .. TileState.selectedName, x, y, {0,1,0})
+                if require("ui.floats").add then
+                    require("ui.floats").add("画笔: " .. TileState.selectedName, x, y, {0,1,0})
                 end
                 -- 自动返回游戏以便立即绘制
                 App.switchTo("game")
@@ -655,8 +655,8 @@ function AssetViewer.mousepressed(x, y, button)
             elseif button == 2 then
                 -- 右键: 放入快捷栏第1格 (或提示选择槽位)
                 CreativeManager.hotbar[1] = TileState.selectedName
-                if require("game_ui").addFloatText then
-                    require("game_ui").addFloatText("已存入快捷栏 [1]", x, y, {1,1,0})
+                if require("ui.floats").add then
+                    require("ui.floats").add("已存入快捷栏 [1]", x, y, {1,1,0})
                 end
             end
         end

@@ -3,7 +3,7 @@ local EntitySpawner = require("EntitySpawner")
 local ItemManager = require("ItemManager")
 local Player = require("player")
 local Inventory = require("inventory")
-local GameUI = require("game_ui") -- [修改] 引用 GameUI 来显示飘字
+local Floats = require("ui.floats") -- [修改] 引用 GameUI 来显示飘字
 
 -- 1. 定义掉落物类型
 local definitions = {
@@ -72,7 +72,7 @@ local Pickup = EntitySpawner.new({
             end
             
             -- [修改] 调用 GameUI 显示飘字
-            GameUI.addFloatText(text, item.x, item.y - 30, color)
+            Floats.add(text, item.x, item.y - 30, color)
             
             -- 播放音效 (如果有)
             if App.audio.coin then App.audio.coin:stop(); App.audio.coin:play() end

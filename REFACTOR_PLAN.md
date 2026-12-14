@@ -150,12 +150,27 @@ firstgame2/
 - 冒烟测试 17 → 19 项：`shop buy flow`（点第一格必须扣对钱、扣库存，验证"画的格子=点的格子"）、`shop tooltip`（悬停必须产出文本）。
 - 截图核对：对话页 / 买入页与改动前逐像素一致；卖出页唯一变化是一键出售按钮从窗口外的左上角移回窗内左下（即上面第 1 个 bug 的修复）。`09d_shop_tooltip.png` 证明 tooltip 现在真的画出来了。
 
+### 2026-12-14：P3 第五步（HUD 与飘字拆开）
+
+`game_ui.lua`(498) 一文件四件事：飘字系统、快捷栏、状态栏、任务箭头；而且它是 8 个模块跨界调用的「万能桶」。
+
+- 删除 `game_ui.lua`，拆成：
+  - `ui/floats.lua`（73）—— 飘字服务。`add/update/draw/clear`，坐标语义随场景切换（game/battle 是世界坐标跟摄像机，其余按虚拟屏坐标）。所有只想"弹一句话"的模块（pickup / player / item / skill / craft / AssetViewer / CreativeMenu）现在直接 `require("ui.floats")`，不用再借 HUD。
+  - `ui/hud.lua`（35）—— HUD 容器：`draw`（状态栏 + 箭头 + 快捷栏）、`isHovering`、`mousepressed`、`keypressed`、`load`。
+  - `ui/hud/status.lua`（144）—— HP/MP/EXP 三条 + Buff 列表（图标/名称/倒计时）。
+  - `ui/hud/quest_guide.lua`（43）—— 讨伐任务方向箭头。
+  - `ui/hud/hotbar.lua`（213）—— 10 格快捷栏 + 主手/副手：物品模式与创造模式两套内容、数字键与点击命中共用一套几何。
+- 顺手修掉两处「重复执行」：`Game.update` 里调 `GameUI.update` 与 main 的全局 update 重复（飘字在游戏场景里老化速度翻倍）；`scenes/game` 在创造模式下重复画一遍 HUD 和飘字。现在飘字只在 main 的全局 hook 老化/绘制一次，HUD 只在 `Game.draw` 最后一层画一次。
+- 冒烟测试 19 → 21 项：`hotbar input`（数字键 1 与点击第 1 格必须都生效、`isHovering` 随鼠标进出切换——`game.lua` 靠它避免"点 UI 却触发挖矿"）、`creative hud`（创造模式走另一套素材快捷栏，单独跑一遍绘制）。
+- `02b_game_float.png` 验证飘字仍跟着玩家（摄像机）走，`02_game_hud.png` 与改动前一致。
+
 ### 遗留（下一步）
 
 1. 存档 schema 仍是直接序列化运行态（`config.lua` 的 `cleanDataForSave` 是权宜之计）。
 2. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
-3. `game_ui`(474) 仍是大地图 HUD + 飘字 + 快捷栏混在一起，`pickup`/`shop_ui`/`item` 等都通过 `GameUI.addFloatText` 跨界调它。
-4. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
+3. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
+4. `map.lua`/`core.lua`/`monster.lua` 等世界层还没盘过：`game.lua` 仍有 400+ 行混合「输入 + 挖掘 + 浇水 + NPC 检查」。
+
 
 
 
