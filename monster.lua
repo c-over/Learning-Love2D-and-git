@@ -67,6 +67,7 @@ for _, def in ipairs(MONSTER_DATA.types or {}) do
         escapeChance = def.escapeChance or 0,
         aiType = def.aiType,
         color = def.color,
+        reward = def.reward,
         offsetY = def.offsetY or 0,
         w = visual and visual.w,
         h = visual and visual.h,
@@ -137,7 +138,8 @@ local function makeMonster(mType, gx, gy, tileSize)
         offsetY = mType.offsetY or 0,
         
         escapeChance = mType.escapeChance,
-        aiType = mType.aiType or "default"
+        aiType = mType.aiType or "default",
+        reward = mType.reward,
     }
     
     -- 读取死亡次数增加难度
@@ -281,6 +283,7 @@ function Monster.spawnBoss(targetX, targetY)
         isBoss = true,
         escapeChance = bossTemplate.escapeChance or 0,
         aiType = bossTemplate.aiType,
+        reward = bossTemplate.reward,
 
         stateTimer = 0,
         wanderDir = nil,

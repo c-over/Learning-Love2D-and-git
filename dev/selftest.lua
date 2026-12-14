@@ -652,6 +652,9 @@ function SelfTest.run()
             if type(t.level) ~= "number" or t.level < 1 then error("怪物等级非法: " .. tostring(t.name)) end
             if t.attack ~= raw.types[i].attack then error("怪物攻击力没按数据加载: " .. tostring(t.name)) end
             if t.debuffAttack ~= raw.types[i].debuffAttack then error("怪物技能攻击力没按数据加载: " .. tostring(t.name)) end
+            if type(t.reward) ~= "table" or t.reward.exp ~= raw.types[i].reward.exp then
+                error("怪物奖励没按数据加载: " .. tostring(t.name))
+            end
         end
 
         -- 史莱姆有贴图，quad 必须建出来（否则 Battle 里会退化成色块）
@@ -675,6 +678,84 @@ function SelfTest.run()
         if boss.attack ~= Monster.boss.attack then error("BOSS 攻击力没按数据加载") end
         if boss.aiType ~= Monster.boss.aiType then error("BOSS AI 类型没按数据加载") end
         Monster.list = {}
+    end)
+
+    -- 战斗奖励：配了 reward 的怪按数据发，没配的仍按等级公式发
+    checkAction("reward from data", function()
+        local Monster = require("monster")
+        local Combat = require("systems.combat")
+        local Player = require("player")
+
+        local slimeType
+        for _, t in ipairs(Monster.types) do
+            if t.key == "slime" then slimeType = t end
+        end
+        if not slimeType or not slimeType.reward then error("史莱姆没有 reward 数据") end
+
+        Player.data.exp, Player.data.level = 0, 1
+        Player.data.gold = 100
+
+        -- 1) 数据驱动的奖励
+        Monster.list = {}
+        local enemy = Monster.spawnAt("slime", 0, 0, 32)
+        if not enemy then error("生成测试怪失败") end
+        local expBefore, goldBefore = Player.data.exp, Player.data.gold
+        Combat.makeRewardHandler(enemy)({ result = "win" }, #Monster.list)
+        if Player.data.exp - expBefore ~= slimeType.reward.exp then
+            error(string.format("经验奖励与数据不一致: +%d", Player.data.exp - expBefore))
+        end
+        if Player.data.gold - goldBefore ~= slimeType.reward.gold then
+            error(string.format("金币奖励与数据不一致: +%d", Player.data.gold - goldBefore))
+        end
+        if #Monster.list ~= 0 then error("击杀后没从怪物列表移除") end
+
+        -- 2) 没配 reward 的临时敌人走旧公式（level*20 / level*5）
+        local tmp = { name = "测试怪", level = 2, x = 0, y = 0 }
+        table.insert(Monster.list, tmp)
+        local exp2, gold2 = Player.data.exp, Player.data.gold
+        Combat.makeRewardHandler(tmp)({ result = "win" }, #Monster.list)
+        if Player.data.exp - exp2 ~= 40 then error("临时敌人没有回退到 level*20") end
+        if Player.data.gold - gold2 ~= 10 then error("临时敌人没有回退到 level*5") end
+    end)
+
+    -- 建筑模板来自 data/structures.json，"." 是空格子，能真的写进 Map
+    checkAction("structures data", function()
+        local StructureManager = require("StructureManager")
+        local Map = require("map")
+        local json = require("dkjson")
+
+        local content = love.filesystem.read("data/structures.json")
+        if not content then error("缺 data/structures.json") end
+        local raw = json.decode(content)
+        if type(raw) ~= "table" or type(raw.types) ~= "table" then error("structures.json 结构不对") end
+
+        -- 每个模板必须是矩形
+        for _, entry in ipairs(raw.types) do
+            local width = #entry.template[1]
+            for _, row in ipairs(entry.template) do
+                if #row ~= width then error("建筑模板不是矩形: " .. tostring(entry.name)) end
+            end
+        end
+
+        -- 找一块平地，放一个水井：中间必须是 water，四角是 flower
+        local gx, gy = 500, 500
+        for x = gx - 2, gx + 5 do
+            for y = gy - 2, gy + 5 do Map.setTile(x, y, "grass") end
+        end
+
+        local ok = StructureManager.place("well", gx, gy)
+        if not ok then error("水井没放下（地形判定失败）") end
+        if Map.getTile(gx + 1, gy + 1) ~= "water" then error("水井中心没写进 Map") end
+        if Map.getTile(gx, gy) ~= "flower" then error("水井四角没写进 Map") end
+
+        -- 空格子（"."）不该被写地形
+        local gx2, gy2 = 520, 520
+        for x = gx2 - 2, gx2 + 6 do
+            for y = gy2 - 2, gy2 + 6 do Map.setTile(x, y, "grass") end
+        end
+        if not StructureManager.place("small_house", gx2, gy2) then error("小屋没放下") end
+        -- 小屋第 5 行第 3 列是 "."，应该保持原来的草
+        if Map.getTile(gx2 + 2, gy2 + 4) ~= "grass" then error('"." 空格子被写成了别的 tile') end
     end)
 
     local failed = 0

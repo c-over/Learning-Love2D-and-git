@@ -1,0 +1,43 @@
+{
+  "sector": {
+    "size": 100,
+    "margin": 10,
+    "spawnChance": 0.8
+  },
+  "types": [
+    {
+      "name": "well",
+      "template": [
+        ["flower", "flower", "flower"],
+        ["flower", "water", "flower"],
+        ["flower", "flower", "flower"]
+      ]
+    },
+    {
+      "name": "small_house",
+      "template": [
+        ["tree", "tree", "tree", "tree", "tree"],
+        ["tree", "road", "road", "road", "tree"],
+        ["tree", "road", "road", "road", "tree"],
+        ["tree", "road", "road", "road", "tree"],
+        ["tree", "tree", ".", "tree", "tree"],
+        [".", ".", "road", ".", "."]
+      ]
+    },
+    {
+      "name": "ruins",
+      "template": [
+        ["rock", ".", "rock", "rock"],
+        [".", "rock", ".", "."],
+        ["rock", "rock", ".", "rock"]
+      ]
+    },
+    {
+      "name": "road_sign",
+      "placeInWorld": false,
+      "template": [
+        ["rock"]
+      ]
+    }
+  ]
+}

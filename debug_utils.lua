@@ -5,7 +5,6 @@ local Player = require("player")
 local Config = require("config")
 local StoryManager = require("StoryManager")
 local StructureManager = require("StructureManager")
-local Structures = require("data.structures") -- [新增] 直接读取结构定义
 
 -- === 状态管理 ===
 Debug.showUI = true
@@ -59,9 +58,11 @@ local function initTeleportButtons()
     table.insert(Debug.teleportButtons, { text = ">>> 传送: BOSS <<<", func = Debug.teleportToBoss })
     table.insert(Debug.teleportButtons, { text = "传送: 最近建筑 (任意)", func = function() doTeleport(nil) end })
     
-    -- 2. 动态读取所有建筑类型
+    -- 2. 动态读取所有建筑类型（模板表来自 StructureManager，数据源是 data/structures.json）
     local types = {}
-    for k, _ in pairs(Structures) do table.insert(types, k) end
+    for _, entry in ipairs(StructureManager.data.types or {}) do
+        table.insert(types, entry.name)
+    end
     table.sort(types) -- 排序，保证列表稳定
     
     for _, name in ipairs(types) do

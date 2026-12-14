@@ -426,17 +426,23 @@ function Combat.makeRewardHandler(payload)
             local Monster = require("monster")
             if Monster.list[idx] == payload then table.remove(Monster.list, idx) end
 
+            -- 奖励优先读怪物数据（data/monsters.json 的 reward），
+            -- 没配的（例如测试/剧情临时敌人）退回按等级的旧公式
+            local reward = payload.reward or {}
+
             if payload.isBoss then
                 Player.data.questStatus = "killed"
-                require("pickup").create(payload.x, payload.y, "coin", 5000)
+                require("pickup").create(payload.x, payload.y, "coin", reward.coin or 5000)
                 Player.addOrUpdateQuest(
                     "kill_boss",
                     "讨伐魔王 (可交付)",
                     "魔王已被击败！快回去找商人领赏。"
                 )
             else
-                Player.gainExp(payload.level * 20)
-                Player.addGold(payload.level * 5)
+                local exp = reward.exp or (payload.level * 20)
+                local gold = reward.gold or (payload.level * 5)
+                if exp > 0 then Player.gainExp(exp) end
+                if gold > 0 then Player.addGold(gold) end
             end
 
         elseif res.result == "escape" then

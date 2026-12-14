@@ -18,6 +18,7 @@
       "speed": 30,
       "range": 100,
       "escapeChance": 0.8,
+      "reward": { "exp": 20, "gold": 5 },
       "offsetY": -10,
       "texture": "assets/monsters/slime.png",
       "anim": {
@@ -42,6 +43,7 @@
       "speed": 50,
       "range": 150,
       "escapeChance": 0.5,
+      "reward": { "exp": 40, "gold": 10 },
       "color": [0, 0.8, 0.2]
     },
     {
@@ -54,6 +56,7 @@
       "speed": 80,
       "range": 200,
       "escapeChance": 0.3,
+      "reward": { "exp": 60, "gold": 15 },
       "aiType": "bat",
       "color": [0, 0.2, 0.8]
     }
@@ -69,6 +72,7 @@
     "height": 64,
     "color": [0.8, 0, 0],
     "aiType": "demon_king",
-    "escapeChance": 0
+    "escapeChance": 0,
+    "reward": { "coin": 5000 }
   }
 }

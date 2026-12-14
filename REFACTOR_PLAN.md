@@ -233,12 +233,24 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 冒烟 28 → 29：`monster data`（种类数/顺序与数据一致、血量/速度/侦测/等级合法、攻击与技能攻击按数据加载、史莱姆贴图与 8 帧 quad 建好、BOSS 的 hp/attack/aiType 落到对象上）。
 - 截图新增 `02d_game_monsters.png`：史莱姆走贴图动画，哥布林/蝙蝠走占位色块，名字标签正常。
 
+### 2026-12-14：P4 第五步（建筑模板外置）
+
+建筑模板原来是 `data/structures.lua` 里的 Lua 表（用 `nil` 表示空格子），而且"长什么样"和"能不能被抽到"两件事混在一起：`road_sign` 定义了却从没进过随机池。
+
+- 新增 `data/structures.json`：`sector`（`size:100 / margin:10 / spawnChance:0.8`，原来是 `generateWorldPoints` 里的字面量）+ `types[]`（well / small_house / ruins / road_sign）。
+- 空格子用 `"."` 表示，`StructureManager` 加载时转回 `nil`，模板字符仍是 `map.lua` 认识的地形名。
+- 新增 `placeInWorld` 字段：`road_sign` 标 `false`，只保留模板供手工放置，不参与随机抽取。这样随机池仍是 `well / small_house / ruins` 三种、顺序不变，同一个种子生成的世界与改动前完全一致。
+- `StructureManager.lua` 改为从 JSON 装配：模板表、类型列表、扇区参数全部来自数据；类型列表为空时早退而不是在循环里 `break`（原来那样会静默生成 0 个建筑还不报警）。
+- `debug_utils.lua` 的传送按钮改为遍历 `StructureManager.data.types`，不再 `require("data.structures")`；`data/structures.lua` 已删除。
+- 冒烟 30 → 31：`structures data`（JSON 结构合法、每个模板是矩形、水井中心写 water / 四角写 flower 且真进 `Map.data`、小屋的 `"."` 保持原地形不被写）。
+- 一致性验证：把 JSON 模板与旧 `structures.lua` 逐格比对一致；同种子（970146/900197）连续三次生成均为「总计 13」，可比（旧代码在 `--savecheck` 路径下不读档、每次新随机种子，数字不可直接对比）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 2. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
 3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`pickup.lua` 没盘过。
-4. 数据驱动还剩：建筑（`data/structures.lua` 是 Lua 表）、战斗奖励（`combat.lua` 里 `level*20` / `level*5` 写死，应该进怪物数据）、`ItemManager` 的 `onUse: "addHP:50"` 字符串解析。
+4. 数据驱动还剩：战斗奖励（`combat.lua` 里 `level*20` / `level*5` 写死，应该进怪物数据）、`ItemManager` 的 `onUse: "addHP:50"` 字符串解析。
 5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通任务线做垂直切片）。
 
 
