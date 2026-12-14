@@ -1,0 +1,74 @@
+{
+  "spawn": {
+    "radius": 30,
+    "noSpawnRange": 450,
+    "density": 0.12,
+    "spawnInterval": 0.1,
+    "maxNearby": 10,
+    "maxDistance": 45
+  },
+  "types": [
+    {
+      "key": "slime",
+      "name": "史莱姆",
+      "level": 1,
+      "hp": 50,
+      "attack": 10,
+      "debuffAttack": 8,
+      "speed": 30,
+      "range": 100,
+      "escapeChance": 0.8,
+      "offsetY": -10,
+      "texture": "assets/monsters/slime.png",
+      "anim": {
+        "cols": 8,
+        "rows": 1,
+        "frames": {
+          "idle": [1, 2],
+          "walk": [3, 4, 5],
+          "attack": [3, 4, 5],
+          "hurt": [6, 7],
+          "die": [8]
+        }
+      }
+    },
+    {
+      "key": "goblin",
+      "name": "哥布林",
+      "level": 2,
+      "hp": 80,
+      "attack": 20,
+      "debuffAttack": 16,
+      "speed": 50,
+      "range": 150,
+      "escapeChance": 0.5,
+      "color": [0, 0.8, 0.2]
+    },
+    {
+      "key": "bat",
+      "name": "蝙蝠",
+      "level": 3,
+      "hp": 40,
+      "attack": 30,
+      "debuffAttack": 24,
+      "speed": 80,
+      "range": 200,
+      "escapeChance": 0.3,
+      "aiType": "bat",
+      "color": [0, 0.2, 0.8]
+    }
+  ],
+  "boss": {
+    "name": "魔王",
+    "level": 10,
+    "hp": 500,
+    "attack": 30,
+    "speed": 40,
+    "range": 300,
+    "width": 64,
+    "height": 64,
+    "color": [0.8, 0, 0],
+    "aiType": "demon_king",
+    "escapeChance": 0
+  }
+}

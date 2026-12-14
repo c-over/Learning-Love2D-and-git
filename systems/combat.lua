@@ -322,7 +322,9 @@ function Combat.processEnemyTurn()
     local action = MonsterAI.decide(enemy)
 
     if action.type == "debuff" then
-        local baseDmg = enemy.attack or (enemy.level * 8)
+        -- 带毒/削弱类攻击以前用 level*8 的公式，现在优先读数据里的 attackDebuff，
+        -- 保证普通攻击与技能伤害可以分别配
+        local baseDmg = enemy.attackDebuff or enemy.attack or (enemy.level * 8)
         local rawDmg = math.floor(baseDmg * action.damageMult)
         if state.isDefending then rawDmg = math.floor(rawDmg * 0.5) end
 

@@ -77,6 +77,29 @@ function Shots.start()
             end,
         },
         {
+            scene = "game", file = "02d_game_monsters.png",
+            setup = function()
+                local Game = require("game")
+                local Monster = require("monster")
+                if Game.player then
+                    local ts = Game.tileSize
+                    local gx = math.floor(Game.player.x / ts)
+                    local gy = math.floor(Game.player.y / ts)
+                    Monster.spawnAt("slime", gx - 4, gy - 2, ts)
+                    Monster.spawnAt("goblin", gx + 3, gy - 3, ts)
+                    Monster.spawnAt("bat", gx + 4, gy + 2, ts)
+                end
+            end,
+            pose = function()
+                -- 别让它们真追过来，截一张静止的对比图
+                local Monster = require("monster")
+                for _, m in ipairs(Monster.list) do
+                    m.state = "idle"
+                    m.detectionRange = 0
+                end
+            end,
+        },
+        {
             scene = "menu", file = "03_menu_equip.png",
             setup = function() PauseMenu.activeTab = "equip" end,
         },

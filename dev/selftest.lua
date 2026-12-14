@@ -632,6 +632,51 @@ function SelfTest.run()
         if not anchor or anchor.stock ~= 5 then error("锚的库存没有按数据加载") end
     end)
 
+    -- 怪物模板必须来自 data/monsters.json，且数值/贴图/动画都能用
+    checkAction("monster data", function()
+        local Monster = require("monster")
+        local json = require("dkjson")
+
+        local content = love.filesystem.read("data/monsters.json")
+        if not content then error("缺 data/monsters.json") end
+        local raw = json.decode(content)
+        if type(raw) ~= "table" or type(raw.types) ~= "table" then error("monsters.json 结构不对") end
+
+        if #Monster.types ~= #raw.types then error("运行时怪物种类数与数据文件不一致") end
+
+        for i, t in ipairs(Monster.types) do
+            if t.name ~= raw.types[i].name then error("怪物顺序与数据文件不一致") end
+            if type(t.hp) ~= "number" or t.hp <= 0 then error("怪物血量非法: " .. tostring(t.name)) end
+            if type(t.speed) ~= "number" or t.speed <= 0 then error("怪物速度非法: " .. tostring(t.name)) end
+            if type(t.range) ~= "number" or t.range <= 0 then error("怪物侦测范围非法: " .. tostring(t.name)) end
+            if type(t.level) ~= "number" or t.level < 1 then error("怪物等级非法: " .. tostring(t.name)) end
+            if t.attack ~= raw.types[i].attack then error("怪物攻击力没按数据加载: " .. tostring(t.name)) end
+            if t.debuffAttack ~= raw.types[i].debuffAttack then error("怪物技能攻击力没按数据加载: " .. tostring(t.name)) end
+        end
+
+        -- 史莱姆有贴图，quad 必须建出来（否则 Battle 里会退化成色块）
+        local slime
+        for _, t in ipairs(Monster.types) do
+            if t.key == "slime" then slime = t end
+        end
+        if not slime then error("数据里没有 slime") end
+        if not slime.texture or not slime.quads or #slime.quads < 8 then
+            error("史莱姆贴图/quad 没准备好")
+        end
+        if type(slime.animData) ~= "table" or type(slime.animData.idle) ~= "table" then
+            error("史莱姆动画帧配置没加载")
+        end
+
+        -- BOSS：数据里的 hp/attack 必须落到对象上（deathCount=0，不被难度放大）
+        Monster.list = {}
+        local boss = Monster.spawnBoss(0, -3200)
+        if not boss or not boss.isBoss then error("BOSS 没生成") end
+        if boss.maxHp ~= Monster.boss.hp then error("BOSS 血量没按数据加载") end
+        if boss.attack ~= Monster.boss.attack then error("BOSS 攻击力没按数据加载") end
+        if boss.aiType ~= Monster.boss.aiType then error("BOSS AI 类型没按数据加载") end
+        Monster.list = {}
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

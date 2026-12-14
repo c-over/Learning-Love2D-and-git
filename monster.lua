@@ -2,14 +2,29 @@ local App = require("core.app")
 local EntitySpawner = require("EntitySpawner")
 local Player = require("player")
 local Core = require("core")
+local json = require("dkjson")
 
--- === 1. 资源加载 ===
-local monsterTextures = {
-    -- 请确保路径存在，如果改名了请同步修改这里
-    slime = love.graphics.newImage("assets/monsters/slime.png")
-}
+-- === 1. 怪物数据（data/monsters.json） ===
+-- 血量/攻击/速度/侦测范围/逃跑率、以及生成密度都在数据文件里，这里只负责把
+-- 「数据」变成「运行态对象」（贴图、quad、动画帧）。
+local function loadMonsterData()
+    local content = love.filesystem.read("data/monsters.json")
+    if not content then
+        print("[Monster] 缺少 data/monsters.json，将没有任何怪物")
+        return { spawn = {}, types = {}, boss = {} }
+    end
+    local decoded, _, err = json.decode(content)
+    if type(decoded) ~= "table" then
+        print("[Monster] data/monsters.json 解析失败: " .. tostring(err))
+        return { spawn = {}, types = {}, boss = {} }
+    end
+    return decoded
+end
 
--- 辅助函数：生成 Quads
+local MONSTER_DATA = loadMonsterData()
+
+local textureCache = {}
+
 local function createQuads(image, cols, rows)
     local quads = {}
     local iw, ih = image:getDimensions()
@@ -24,56 +39,44 @@ local function createQuads(image, cols, rows)
     return quads, w, h
 end
 
--- 史莱姆只有1行8列
-local slimeQuads, slimeW, slimeH = createQuads(monsterTextures.slime, 8, 1)
+local function buildVisual(def)
+    if not def.texture then return nil end
+    local image = textureCache[def.texture]
+    if not image then
+        image = love.graphics.newImage(def.texture)
+        textureCache[def.texture] = image
+    end
+    local anim = def.anim or {}
+    local quads, w, h = createQuads(image, anim.cols or 1, anim.rows or 1)
+    return { texture = image, quads = quads, w = w, h = h, animData = anim.frames or {} }
+end
 
--- 定义动画帧配置
-local ANIMS = {
-    slime = {
-        idle   = {1, 2},       
-        walk   = {3, 4, 5},    
-        attack = {3, 4, 5},    
-        hurt   = {6, 7},       
-        die    = {8}           
-    }
-}
+-- === 2. 怪物模板（从数据文件构造） ===
+local monsterTypes = {}
+for _, def in ipairs(MONSTER_DATA.types or {}) do
+    local visual = buildVisual(def)
+    table.insert(monsterTypes, {
+        key = def.key,
+        name = def.name,
+        level = def.level or 1,
+        hp = def.hp or 10,
+        attack = def.attack,
+        debuffAttack = def.debuffAttack,
+        speed = def.speed or 30,
+        range = def.range or 100,
+        escapeChance = def.escapeChance or 0,
+        aiType = def.aiType,
+        color = def.color,
+        offsetY = def.offsetY or 0,
+        w = visual and visual.w,
+        h = visual and visual.h,
+        texture = visual and visual.texture,
+        quads = visual and visual.quads,
+        animData = visual and visual.animData,
+    })
+end
 
--- === 2. 怪物模板配置 ===
-local monsterTypes = {
-    {
-        key="slime", name="史莱姆", level=1, hp=50, 
-        speed=30, range=100, 
-        texture=monsterTextures.slime, 
-        quads=slimeQuads, 
-        animData=ANIMS.slime,
-        w=slimeW, h=slimeH,
-        offsetY = -10,
-        escapeChance = 0.8
-    }, 
-    {
-        name="哥布林", level=2, hp=80, color={0,0.8,0.2}, speed=50, range=150,
-        escapeChance = 0.5
-    },
-    {
-        name="蝙蝠",   level=3, hp=40, color={0,0.2,0.8}, speed=80, range=200,
-        escapeChance = 0.3, aiType = "bat"
-    }
-}
-
--- BOSS 模板
-local bossTemplate = {
-    name = "魔王",
-    level = 10,
-    hp = 500,
-    maxHp = 500,
-    color = {0.8, 0, 0},
-    speed = 40,
-    range = 300,
-    isBoss = true,
-    attack = 30,
-    aiType = "demon_king", -- AI 类型
-    escapeChance = 0
-}
+local bossTemplate = MONSTER_DATA.boss or {}
 
 -- 辅助函数：随机游荡逻辑
 local function updateIdleMovement(monster, dt, Core)
@@ -103,12 +106,10 @@ local function updateIdleMovement(monster, dt, Core)
 end
 
 -- 生成普通怪物对象
-local function spawnMonster(tx, ty, tileSize)
-    local mType = monsterTypes[love.math.random(#monsterTypes)]
-    
+local function makeMonster(mType, gx, gy, tileSize)
     local monster = {
-        x = tx * tileSize,
-        y = ty * tileSize,
+        x = gx * tileSize,
+        y = gy * tileSize,
         w = mType.w or 32, 
         h = mType.h or 32,
         color = mType.color,
@@ -116,6 +117,8 @@ local function spawnMonster(tx, ty, tileSize)
         level = mType.level,
         hp    = mType.hp,
         maxHp = mType.hp, -- 确保有 maxHp
+        attack = mType.attack,
+        attackDebuff = mType.debuffAttack,
         speed = mType.speed,
         state = "idle",
         detectionRange = mType.range,
@@ -149,9 +152,20 @@ local function spawnMonster(tx, ty, tileSize)
     return monster
 end
 
--- === 3. 配置生成器 ===
+local function spawnMonster(tx, ty, tileSize)
+    local mType = monsterTypes[love.math.random(#monsterTypes)]
+    return makeMonster(mType, tx, ty, tileSize)
+end
+
+-- === 3. 配置生成器（生成密度来自数据文件） ===
+local spawnCfg = MONSTER_DATA.spawn or {}
 local Monster = EntitySpawner.new({
-    radius = 30, noSpawnRange = 450, density = 0.12, spawnInterval = 0.1, maxNearby = 10, maxDistance = 45,
+    radius = spawnCfg.radius or 30,
+    noSpawnRange = spawnCfg.noSpawnRange or 450,
+    density = spawnCfg.density or 0.12,
+    spawnInterval = spawnCfg.spawnInterval or 0.1,
+    maxNearby = spawnCfg.maxNearby or 10,
+    maxDistance = spawnCfg.maxDistance or 45,
     isSolid = function(tx, ty) return Core.isSolidTile(tx, ty) end,
     spawnFunc = spawnMonster,
 
@@ -159,6 +173,7 @@ local Monster = EntitySpawner.new({
         local target = player.data or player
         local distSq = (monster.x - target.x)^2 + (monster.y - target.y)^2
         local dist = math.sqrt(distSq)
+        local isMoving = false -- 以前这里是全局，会漏到别的模块
 
         -- [修改] 隐身逻辑 (包含 Debug 模式)
         local effectiveRange = monster.detectionRange
@@ -231,6 +246,19 @@ local Monster = EntitySpawner.new({
     end
 })
 
+-- 按类型在指定格生成一只（测试 / 编辑器 / 剧情脚本用）
+function Monster.spawnAt(typeKey, gx, gy, tileSize)
+    for _, t in ipairs(monsterTypes) do
+        if t.key == typeKey then
+            local m = makeMonster(t, gx, gy, tileSize or 32)
+            table.insert(Monster.list, m)
+            return m
+        end
+    end
+    print("[Monster] 未知类型: " .. tostring(typeKey))
+    return nil
+end
+
 -- 暴露给外部手动生成 BOSS 的接口
 function Monster.spawnBoss(targetX, targetY)
     -- 使用 Core 寻找最近的合法落脚点
@@ -238,22 +266,22 @@ function Monster.spawnBoss(targetX, targetY)
     local safeX, safeY = Core.findSpawnPoint(targetX, targetY, 100)
     
     local boss = {
-        x = safeX, 
+        x = safeX,
         y = safeY,
-        w = 64, h = 64,
-        color = bossTemplate.color,
-        name = bossTemplate.name,
-        level = bossTemplate.level,
-        hp = bossTemplate.maxHp,
-        maxHp = bossTemplate.maxHp,
-        speed = bossTemplate.speed,
+        w = bossTemplate.width or 64, h = bossTemplate.height or 64,
+        color = bossTemplate.color or { 0.8, 0, 0 },
+        name = bossTemplate.name or "魔王",
+        level = bossTemplate.level or 10,
+        hp = bossTemplate.hp or 500,
+        maxHp = bossTemplate.hp or 500,
+        speed = bossTemplate.speed or 40,
         state = "idle",
-        detectionRange = bossTemplate.range,
+        detectionRange = bossTemplate.range or 300,
         attack = bossTemplate.attack,
         isBoss = true,
-        escapeChance = 0,
+        escapeChance = bossTemplate.escapeChance or 0,
         aiType = bossTemplate.aiType,
-        
+
         stateTimer = 0,
         wanderDir = nil,
     }
@@ -271,5 +299,10 @@ function Monster.spawnBoss(targetX, targetY)
     print("BOSS 生成于: " .. safeX .. ", " .. safeY .. " (目标: " .. targetX .. "," .. targetY .. ")")
     return boss
 end
+
+-- 只读视图：给测试/编辑器确认数据确实生效
+Monster.types = monsterTypes
+Monster.boss = bossTemplate
+Monster.data = MONSTER_DATA
 
 return Monster

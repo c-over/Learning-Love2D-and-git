@@ -220,13 +220,27 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 冒烟 27 → 28：`shop data`（运行时商品表条数/顺序必须与数据文件一致、每个 id 都能在 items.json 找到、价格为正、库存为正数、锚的库存 5 按数据加载）。
 - 截图 `09b_shop_buy.png` 与改动前一致：9 件商品、$50/$120/$200/$300、剩余 5 / 剩余 1 角标全对。
 
+### 2026-12-14：P4 第四步（怪物数据外置）
+
+`monster.lua` 里三种小怪 + BOSS 的名字/血量/速度/侦测范围/逃跑率全是 Lua 字面量，改个数要动代码；生成密度也写死在 `EntitySpawner.new` 的参数表里。
+
+- 新增 `data/monsters.json`：`spawn`（半径/不刷怪区/密度/间隔/上限）、`types`（史莱姆/哥布林/蝙蝠：等级/血量/攻击/技能攻击/速度/侦测/逃跑率/AI 类型/颜色/贴图与动画帧）、`boss`（魔王）。
+- `monster.lua` 变成「数据 → 运行态对象」的装配器：贴图按路径缓存、quad 按 `cols/rows` 现算、`monsterTypes` 由数据构造。原来 `ANIMS` 表和 `slimeQuads` 变量都删了。
+- 顺手拆出 `makeMonster`（纯构造）与 `Monster.spawnAt(key, gx, gy, tileSize)`（按类型定点生成），供截图/测试/剧情脚本使用；随机游荡仍走 `spawnMonster`。
+- `spawnBoss` 改为读 `boss` 数据（血量/攻击/逃跑率/AI/尺寸），不再依赖 `bossTemplate.maxHp` 这类手写字段。
+- **修一个全局泄漏**：`monster.lua` 的 `updateFunc` 里 `isMoving` 从未声明，一直是全局变量，每帧把整个 Lua 环境里的 `isMoving` 改写一遍；现在是函数内局部变量。
+- **伤害公式不变的前提下把攻击拆成两档**：普通攻击原来是 `attack or level*10`，中毒/削防类技能原来走 `attack or level*8`。如果只存一个 `attack`，蝙蝠的剧毒之牙会从 19 伤害变成 24。所以数据里同时提供 `attack` 与 `debuffAttack`，`combat.lua` 的技能分支优先读 `attackDebuff`——数值与改动前逐项相同，但以后可以单独调。
+- 冒烟 28 → 29：`monster data`（种类数/顺序与数据一致、血量/速度/侦测/等级合法、攻击与技能攻击按数据加载、史莱姆贴图与 8 帧 quad 建好、BOSS 的 hp/attack/aiType 落到对象上）。
+- 截图新增 `02d_game_monsters.png`：史莱姆走贴图动画，哥布林/蝙蝠走占位色块，名字标签正常。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 2. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
-3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过。
-4. 数据驱动还有两块没搬：怪物（`monster.lua` 里硬编码血量/攻击/掉落）、建筑（`data/structures.lua` 是 Lua 而不是 JSON）。`ItemManager` 的 `onUse: "addHP:50"` 字符串解析也比较脆，后续可换成显式的效果表。
-5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通那条任务线做垂直切片）。
+3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`pickup.lua` 没盘过。
+4. 数据驱动还剩：建筑（`data/structures.lua` 是 Lua 表）、战斗奖励（`combat.lua` 里 `level*20` / `level*5` 写死，应该进怪物数据）、`ItemManager` 的 `onUse: "addHP:50"` 字符串解析。
+5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通任务线做垂直切片）。
+
 
 
 
