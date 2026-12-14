@@ -282,6 +282,66 @@ function SelfTest.run()
         Player.data.hp = hpBefore
     end)
 
+    -- 战斗里用物品：走真实的 Combat.useItem → 战斗给的 proxy 目标
+    -- （真机曾在这里崩：经验药水的 addLevel 在 proxy 上不存在）
+    checkAction("battle item use", function()
+        local App = require("core.app")
+        local Battle = require("battle")
+        local Combat = require("systems.combat")
+        local Inventory = require("inventory")
+        local Player = require("player")
+
+        local hpBefore = Player.data.hp
+        local levelBefore = Player.data.level
+        local goldBefore = Player.data.gold
+
+        Battle.enterBattle(998, {
+            name = "木桩", hp = 40, maxHp = 40, attack = 1, level = 1,
+            escapeChance = 0, isBoss = false,
+        })
+        for _ = 1, 6 do App.update(1 / 60) end
+        if App.scene ~= "battle" then error("没进入战斗场景") end
+
+        -- 三瓶药各用一次：回血 / 升级 / 加钱，三条都要在战斗里生效
+        Inventory:addItem(1, 1, "potion")
+        Inventory:addItem(3, 1, "potion")
+        Inventory:addItem(5, 1, "material")
+
+        -- 一次行动会用掉回合，测之前把回合状态摆回"玩家可行动"
+        local function resetTurn()
+            local st = Combat.state
+            st.phase, st.turn, st.ended = "idle", "player", false
+        end
+
+        resetTurn()
+        Player.data.hp = math.max(1, Player.data.maxHp - 60)
+        local ok, msg = Combat.useItem({ id = 1 })
+        if not ok then error("战斗中用治疗药水失败: " .. tostring(msg)) end
+        if Player.data.hp <= hpBefore - 60 then error("战斗中药水没回血") end
+
+        resetTurn()
+        ok, msg = Combat.useItem({ id = 3 })
+        if not ok then error("战斗中用经验药水失败: " .. tostring(msg)) end
+        if Player.data.level ~= levelBefore + 1 then error("战斗中没有升级") end
+
+        resetTurn()
+        ok, msg = Combat.useItem({ id = 5 })
+        if not ok then error("战斗中用金币失败: " .. tostring(msg)) end
+        if Player.data.gold ~= goldBefore + 10 then error("战斗中没有加钱") end
+
+        -- 收尾：退出战斗，还原数值
+        Combat.state.enemy.hp = 0
+        for _ = 1, 200 do
+            App.update(1 / 60)
+            if App.scene ~= "battle" then break end
+        end
+        Player.data.level = levelBefore
+        Player.data.gold = goldBefore
+        Player.data.hp = hpBefore
+        Player.recalcStats()
+        if App.scene == "battle" then App.switchTo("game") end
+    end)
+
     -- 商店：点第一个货位应该扣钱、扣库存（画的格子与点的格子必须同一套几何）
     checkAction("shop buy flow", function()
         local App = require("core.app")
@@ -799,12 +859,36 @@ function SelfTest.run()
         if not ok then error("金币使用失败") end
         if Player.data.gold ~= gold + 10 then error("金币没加对") end
 
-        -- 5. 登记但未实现的效果要明确报错，不能静默什么都不发生
+        -- 5. 缺能力时要说人话：地图上的 Player 没有 dealDamage，用锚只能提示"去战斗里用"
         ok, msg = ItemManager.use(4, Player)
-        if ok then error("锚的 dealDamage 应当报未实现") end
-        if not tostring(msg):find("还没实现") then error("未实现提示缺失: " .. tostring(msg)) end
+        if ok then error("地图上用锚不该成功") end
+        if not tostring(msg):find("战斗") then error("缺门路提示不对: " .. tostring(msg)) end
 
-        -- 6. 未注册的效果名一律不认
+        -- 6. 换个有 dealDamage 的目标（战斗里的 proxy 就是这种），同一个物品必须生效
+        local enemyHp = 100
+        local battleProxy = {
+            addHP = function(v) return Player.addHP(v) end,
+            addMP = function(v) return Player.addMP(v) end,
+            addGold = function(v) Player.addGold(v); return true end,
+            addLevel = function(v) Player.addLevel(v or 1); return true end,
+            dealDamage = function(v)
+                enemyHp = enemyHp - (tonumber(v) or 0)
+                return true
+            end,
+        }
+        ok = ItemManager.use(4, battleProxy)
+        if not ok then error("战斗 proxy 上用锚应当成功") end
+        if enemyHp ~= 50 then error("锚的伤害不是 50: " .. tostring(enemyHp)) end
+
+        -- 7. 经验药水（addLevel）在两种目标上都应工作——这就是刚才真机崩的那条
+        local levelBefore = Player.data.level
+        ok = ItemManager.use(3, battleProxy)
+        if not ok then error("战斗中用经验药水失败") end
+        if Player.data.level ~= levelBefore + 1 then error("经验药水没升级") end
+        Player.data.level = levelBefore
+        Player.recalcStats()
+
+        -- 8. 未注册的效果名一律不认
         if ItemEffects.has("no_such_effect") then error("未注册效果不该存在") end
 
         Player.data.hp = Player.data.maxHp

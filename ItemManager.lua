@@ -65,9 +65,6 @@ local function validateEffects()
                         allKnown = false
                         print(string.format("[ItemManager] 物品 %d(%s) 用了未注册的效果: %s",
                             id, tostring(def.name), effect.name))
-                    elseif not ItemEffects.isImplemented(effect.name) then
-                        print(string.format("[ItemManager] 物品 %d(%s) 的效果 %s 尚未实现（使用时会提示）",
-                            id, tostring(def.name), effect.name))
                     end
                 end
                 -- 有未注册的效果就整条不生效，避免"一半有效一半静默失败"

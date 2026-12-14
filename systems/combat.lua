@@ -245,10 +245,16 @@ function Combat.useItem(target)
     local state = Combat.state
     if not canAct() then return false, "现在不能行动" end
 
+    -- 战斗里的「使用目标」：物品效果只认它暴露的方法。
+    -- 药水/经验药水/金币在战斗里也要能用，所以把 Player 的对应接口都转发出去；
+    -- dealDamage 则指向敌人，供投掷类物品使用。
     local proxy = {
         hp = Player.data.hp, maxHp = Player.data.maxHp, mp = Player.data.mp, maxMp = Player.data.maxMp,
         addHP = function(v) return Player.addHP(v) end,
         addMP = function(v) return Player.addMP(v) end,
+        addGold = function(v) Player.addGold(v); return true end,
+        addLevel = function(v) Player.addLevel(v or 1); return true end,
+        gainExp = function(v) Player.gainExp(v); return true end,
         dealDamage = function(v)
             local d = tonumber(v) or 0
             state.enemy.hp = math.max(state.enemy.hp - d, 0)
