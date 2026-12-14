@@ -1,0 +1,12 @@
+# 素材原始压缩包（已解压使用，不必入库）
+assets/*.zip
+
+# LÖVE 打包产物
+*.love
+build/
+dist/
+
+# 编辑器与临时文件
+.vscode/
+.idea/
+*.tmp
