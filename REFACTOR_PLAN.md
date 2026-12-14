@@ -285,6 +285,17 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - `data/shop.json` 结构升级为 `{ npc, items }`：NPC 的名字（`nameKey` → `merchant.name`，显示为「流浪商人」）、挂哪个任务、相对玩家的摆放偏移都数据化；`merchant.lua` 只负责装配与显示名解析（`Merchant.displayName`，每次绘制时取文本，避免 StoryManager 加载顺序问题）。
 - 冒烟 32 → 34：`quest chain`（初始未接 → 接（拿到 BOSS 坐标）→ 击杀后 step 必须变 2 且可交付 → 交付拿到 `[{id=20}]` → 状态 done 且台词切到 done，全程校验任务日志文案来自 story.json）、`shop quest click`（按对话页按钮矩形的真实坐标点击，必须真的接上任务）。
 
+### 2026-12-14：版本号与远程仓库（P7）
+
+重构完成后进入版本化：把 `ver0.2.0` 作为第一个「重构版」里程碑，接回 GitHub。
+
+- 版本号唯一来源 `VERSION`（内容 `0.2.0`）+ `core/version.lua`（`Version.string` / `Version.display`）。标题界面右下角不再写死 `v0.1.4`，启动日志打印 `[版本] v0.2.0`。
+- `tools/package_release.ps1` 读 `VERSION` 命名产物：`firstgame_ver0.2.0.love` / `firstgame_ver0.2.0.exe`，沿用 `ver0.1.1` 那套习惯。
+- `README.md`：怎么跑（`love.exe` / 冒烟 / 截图）、操作键位、目录结构、验证清单、打包方式、版本习惯。
+- 远程：`origin = https://github.com/c-over/Learning-Love2D-and-git`。直连 TLS 被重置，仓库级 `http.proxy=127.0.0.1:7890`（只作用于本仓库，不动全局）；凭据由 Git Credential Manager 存入 Windows（`git:https://github.com`）。
+- 分支策略：本地历史是全新一条根（`5414e58` 起 17 次提交），与远端 `main`（2025-08 ~ 2025-12 的 54 次提交）无关。为避免覆盖旧历史，新版本推到 **`refactor`** 分支，远端 `main` 原样保留；本地 `master` 改名 `refactor` 并跟踪 `origin/refactor`。annotated tag `ver0.2.0` 同步推送。
+- 后续若要合并：要么在 GitHub 上把默认分支切到 `refactor`，要么用 PR 把 `refactor` 合进 `main`（历史无关，需要允许 unrelated histories，等于放弃旧 54 次提交的线性历史）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
