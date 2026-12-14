@@ -1,10 +1,14 @@
 -- ui/shop/dialogue.lua
 -- 商店的「对话」页：商人台词 + 接任务 / 交任务按钮。
+--
+-- 台词与流程全部来自数据：台词在 data/story.json，步骤/按钮文案/BOSS 坐标/奖励在 data/quests.json。
+-- 这里只负责画与点，不再自己判断 step 数字。
 local App = require("core.app")
 local Coords = require("ui.coords")
-local StoryManager = require("StoryManager")
-local Player = require("player")
+local Quests = require("systems.quests")
 local Inventory = require("inventory")
+local Floats = require("ui.floats")
+local Player = require("player")
 
 local S = require("ui.shop.shared")
 
@@ -20,27 +24,23 @@ function Dialogue.draw(shop)
     local vy0 = S.WIN.y + 80
 
     love.graphics.setColor(S.COLORS.gold)
-    love.graphics.print(shop.merchant and shop.merchant.name or "商人", Coords.toScreen(vx0, vy0))
+    local merchant = shop.merchant
+    local name = merchant and require("merchant").displayName(merchant) or "商人"
+    love.graphics.print(name, Coords.toScreen(vx0, vy0))
 
     local sx, sy = Coords.toScreen(vx0, vy0 + 30)
     local sw, sh = Coords.toScreen(S.WIN.w - 80, 200)
     love.graphics.setColor(0, 0, 0, 0.3)
     love.graphics.rectangle("fill", sx, sy, sw, sh, 5, 5)
 
-    -- 剧情变量：0 未接 / 1 进行中 / 2 已击杀 / 3 已完成
-    local step = StoryManager.getVar("boss_quest_step")
-    local dialogue, btnText
+    local questId = (shop.merchant and shop.merchant.questId) or "kill_boss"
+    local dialogue = Quests.greetText(questId)
 
-    if step == 0 then
-        dialogue = StoryManager.getText("merchant.greet_quest_start")
-        btnText = "接受任务"
-    elseif step == 1 then
-        dialogue = StoryManager.getText("merchant.greet_quest_active")
-    elseif step == 2 then
-        dialogue = StoryManager.getText("merchant.greet_quest_killed")
-        btnText = "交付任务"
-    else
-        dialogue = StoryManager.getText("merchant.greet_quest_done")
+    local btnText
+    if Quests.canAccept(questId) then
+        btnText = Quests.buttonText(questId, "accept")
+    elseif Quests.canTurnIn(questId) then
+        btnText = Quests.buttonText(questId, "turnIn")
     end
 
     love.graphics.setColor(S.COLORS.text)
@@ -66,28 +66,28 @@ end
 function Dialogue.click(shop, vx, vy, button)
     if button ~= 1 then return false end
 
-    local step = StoryManager.getVar("boss_quest_step")
-    if step ~= 0 and step ~= 2 then return false end
+    local questId = (shop.merchant and shop.merchant.questId) or "kill_boss"
+    local accepting = Quests.canAccept(questId)
+    local turningIn = Quests.canTurnIn(questId)
+    if not accepting and not turningIn then return false end
 
     local bx, by, bw, bh = questButtonRect(shop)
     if vx < bx or vx > bx + bw or vy < by or vy > by + bh then return false end
 
-    if step == 0 then
-        StoryManager.setVar("boss_quest_step", 1)
-        Player.addOrUpdateQuest(
-            "kill_boss",
-            StoryManager.getText("quest.boss_title"),
-            StoryManager.getText("quest.boss_desc_start")
-        )
-        require("monster").spawnBoss(0, -3200)
+    if accepting then
+        local effects = Quests.accept(questId)
+        if effects and effects.spawnBoss then
+            require("monster").spawnBoss(effects.spawnBoss.x, effects.spawnBoss.y)
+        end
+        Floats.add(Quests.toastText(questId, "accept") or "已接受任务",
+            Player.data.x, Player.data.y - 60, { 0.4, 1, 0.4 })
     else
-        StoryManager.setVar("boss_quest_step", 3)
-        Inventory:addItem(20, 1, "equipment")
-        Player.addOrUpdateQuest(
-            "kill_boss",
-            StoryManager.getText("quest.boss_title") .. " (完成)",
-            StoryManager.getText("quest.boss_desc_done")
-        )
+        local reward = Quests.turnIn(questId) or {}
+        for _, item in ipairs(reward) do
+            Inventory:addItem(item.id, item.count or 1, item.category)
+        end
+        Floats.add(Quests.toastText(questId, "turnIn") or "任务完成",
+            Player.data.x, Player.data.y - 60, { 1, 0.9, 0.3 })
     end
 
     return true

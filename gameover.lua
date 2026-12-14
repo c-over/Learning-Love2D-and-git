@@ -8,6 +8,14 @@ local Player = require("player")
 local GameOver = {}
 GameOver.buttons = {}
 
+-- 死亡画面的文案全在 data/story.json 的 gameover 组；这里只留 key 与兜底字面量
+local function text(key, fallback)
+    local StoryManager = require("StoryManager")
+    local t = StoryManager.getText(key)
+    if type(t) == "string" and t:find("Missing Text", 1, true) == nil then return t end
+    return fallback
+end
+
 function GameOver.load()
     local btnW, btnH = 200, 50
     local startX = (Coords.virtualWidth - btnW) / 2
@@ -16,6 +24,7 @@ function GameOver.load()
     GameOver.buttons = {
         {
             x = startX, y = startY, w = btnW, h = btnH,
+            textKey = "gameover.revive",
             text = "重生 (回到标题)",
             onClick = function()
                 -- 1. 恢复状态
@@ -46,18 +55,20 @@ function GameOver.draw()
     
     love.graphics.setFont(App.fonts.title)
     love.graphics.setColor(0.8, 0, 0)
-    love.graphics.printf("胜 败 乃 兵 家 常 事", 0, sCy, w, "center")
+    love.graphics.printf(text("gameover.title", "胜 败 乃 兵 家 常 事"), 0, sCy, w, "center")
     
     -- 3. 显示死亡次数
     love.graphics.setFont(App.fonts.medium)
     love.graphics.setColor(1, 1, 1)
     local deathCount = Player.data.deathCount or 0
-    love.graphics.printf("当前轮回次数: " .. deathCount, 0, sCy + 60, w, "center")
+    love.graphics.printf(string.format(text("gameover.death_count", "当前轮回次数: %d"), deathCount),
+        0, sCy + 60, w, "center")
     
     -- 4. 惩罚提示
     love.graphics.setFont(App.fonts.normal)
     love.graphics.setColor(0.7, 0.7, 0.7)
-    love.graphics.printf("由于世界线的变动，怪物变强了，物价也上涨了...", 0, sCy + 100, w, "center")
+    love.graphics.printf(text("gameover.flavor", "由于世界线的变动，怪物变强了，物价也上涨了..."),
+        0, sCy + 100, w, "center")
 
     -- 5. 按钮
     local hovered = Widgets.mousemoved(love.mouse.getX(), love.mouse.getY(), GameOver.buttons)
@@ -74,9 +85,10 @@ function GameOver.draw()
         love.graphics.setColor(1, 1, 1)
         love.graphics.rectangle("line", bx, by, bw, bh, 8)
         
-        -- 文字居中
+        -- 文字居中（按钮文案同样优先走剧情文本）
         local font = love.graphics.getFont()
-        love.graphics.printf(btn.text, bx, by + (bh - font:getHeight())/2, bw, "center")
+        local label = btn.textKey and text(btn.textKey, btn.text) or btn.text
+        love.graphics.printf(label, bx, by + (bh - font:getHeight())/2, bw, "center")
     end
     love.graphics.setColor(1, 1, 1)
 end

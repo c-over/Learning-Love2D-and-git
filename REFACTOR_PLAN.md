@@ -269,13 +269,29 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 新增 `tools/package_release.ps1`：拷到临时目录时按排除清单过滤（`dev/`、`tools/`、`build/`、`Project_Code_Dump.txt`、`REFACTOR_PLAN.md`、`context.py`、`*.zip/.love/.exe/.bak/.new`），**打包前先断言 `dev/` 没混进去、`core/dev_gate.lua` 在**，然后压成 `.love`；`-Exe` 时再按 `E:\Programs\LOVE\build.bat` 的老办法拼成独立 exe。
 - 验证：冒烟 32/32（新增 `dev gate`：源码目录下必须是开、手动关掉后 `require` 必须返回 nil、缺文件时不允许打开开关、恢复后可用）；`--shots` 20 张照常出；发行包 165 个条目、`dev/` 条目 0、`scenes/asset_viewer*` 0；`.love` 直接跑起来 `MainWindowTitle == "My RPG Game"`，stderr 空。
 
+### 2026-12-14：P6 第一步（任务链与文本外置）
+
+台词早在 `data/story.json` 里，但**流程本身**还散在代码里：`ui/shop/dialogue.lua` 写死 step 0/1/2/3、按钮文案、奖励物品 id、BOSS 坐标；`systems/combat.lua` 打死 BOSS 时自己拼一段任务日志文案，而且**没有把 step 推到 2**；`game.lua` 靠 `questStatus` 决定补生成 BOSS。
+
+后果是**任务其实交不掉**：打完 BOSS，对话框还停在「任务进行中」，没有「交付任务」按钮。
+
+- 新增 `data/quests.json`：一个任务的完整描述——`stepVar`、`steps`（0/1/2/3 四个状态的数值）、`titleKey`、`descKeys`、`greetKeys`（按 step 取商人台词）、`buttonKeys`、`toastKeys`、`accept`（推进到哪步 + BOSS 坐标）、`onKill`、`turnIn`（推进到哪步 + 奖励清单）。
+- 新增 `systems/quests.lua`：规则层。`state(id)`（notStarted/active/killed/done 由 step 推出来）、`canAccept/canTurnIn`、`greetText`、`buttonText`、`accept`（返回 `{spawnBoss={x,y}}` 让调用方去生成）、`onBossKilled`、`turnIn`（返回 `{{id,count}}` 让调用方去发物品）。规则层不认识 monster / inventory。
+- `ui/shop/dialogue.lua`：不再判断 step 数字，只问 `canAccept/canTurnIn`，点完用返回的坐标生成 BOSS、用返回的清单发奖励，并用飘字提示（文案来自 `system.quest_accept` / `system.quest_complete`）。
+- `systems/combat.lua`：BOSS 死亡只调 `Quests.onBossKilled`，删掉那段写死的任务日志文案——**顺手修掉 step 不推进的 bug**。
+- `game.lua`：补生成 BOSS 改按 `Quests.isActive` + `Quests.bossSpawn`；NPC 交互提示用 `Merchant.displayName`。
+- `ui/hud/quest_guide.lua`：箭头只认 `Quests.isActive("kill_boss")`。
+- 文本继续留在 `data/story.json`，新增 `ui.quest.accept/turnin`（按钮）与 `gameover.*`（死亡画面四句：标题/轮回次数格式/旁白/重生按钮）。`gameover.lua` 全部改为按 key 取，带字面量兜底。
+- `data/shop.json` 结构升级为 `{ npc, items }`：NPC 的名字（`nameKey` → `merchant.name`，显示为「流浪商人」）、挂哪个任务、相对玩家的摆放偏移都数据化；`merchant.lua` 只负责装配与显示名解析（`Merchant.displayName`，每次绘制时取文本，避免 StoryManager 加载顺序问题）。
+- 冒烟 32 → 34：`quest chain`（初始未接 → 接（拿到 BOSS 坐标）→ 击杀后 step 必须变 2 且可交付 → 交付拿到 `[{id=20}]` → 状态 done 且台词切到 done，全程校验任务日志文案来自 story.json）、`shop quest click`（按对话页按钮矩形的真实坐标点击，必须真的接上任务）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 2. 世界层还剩 `map.lua`（地形生成 190 行 + 绘制 90 行混在一个文件）、`core.lua`（旧工具函数堆）、`pickup.lua` 没盘过。
-3. `combat.lua` 里 `level*20` / `level*5` 的战斗奖励兜底保留（数据里已有 `reward`，等有第二种掉落规则再收）。
-4. 发行包验证目前止于"能启动 + 无 dev 条目"；如果要做真正的手感回归，需要人工在 `.love` 里点一遍标题→游戏→战斗。
-5. 下一步 P6：打通任务线做垂直切片（接任务 → 北上打 BOSS → 交任务 → 结局），顺便把 `StoryManager` 的剧情变量从 `Player.data.progress` 里挪到独立状态。
+3. 任务链目前只有一条 `kill_boss`；`Player.data.questStatus` 作为旧字段仍在写（`accept/onKill/turnIn` 会同步它），等确认没有别的读点后可以删。
+4. 剩余散落的 UI 文案（标题按钮、暂停菜单页签、设置项）还没外置——这批属于「界面字符串」，建议单独一步做 `data/ui_text.json`，与剧情文本分开。
+5. 下一步 P6 继续：把剧情触发从「商店对话」扩成多步（例如进村对话 → 途中事件 → 结局分支），并为每条任务加 `trigger` 描述。发行包的人工手感回归仍未做。
 
 
 

@@ -605,12 +605,23 @@ function SelfTest.run()
         local content = love.filesystem.read("data/shop.json")
         if not content then error("缺 data/shop.json") end
         local raw = json.decode(content)
-        local entries = raw and raw.default
-        if type(entries) ~= "table" then error("data/shop.json 里没有 default 商店") end
+        local shopData = raw and raw.default
+        if type(shopData) ~= "table" then error("data/shop.json 里没有 default 商店") end
+        local entries = shopData.items
+        if type(entries) ~= "table" then error("default 商店没有 items 列表") end
 
         local shop = Merchant.list[1]
         if not shop or not shop.items then error("商人没有商品表") end
         if #shop.items ~= #entries then error("运行时商品表与数据文件条数不一致") end
+
+        -- NPC 的名字/任务/摆放偏移也要来数据
+        local npc = shopData.npc or {}
+        if shop.questId ~= npc.questId then error("商人的 questId 没从数据里读出来") end
+        local offset = npc.offset or {}
+        if shop.spawnOffset.x ~= offset.x or shop.spawnOffset.y ~= offset.y then
+            error(string.format("商人摆放偏移没从数据里读出来: %s,%s",
+                tostring(shop.spawnOffset.x), tostring(shop.spawnOffset.y)))
+        end
 
         for i, item in ipairs(shop.items) do
             if not ItemManager.get(item.id) then error("商品 id 在 items.json 里不存在: " .. tostring(item.id)) end
@@ -816,6 +827,83 @@ function SelfTest.run()
         DevGate.available, DevGate.enabled = oldAvailable, oldEnabled
         if not ok then error("关闭状态下的 gate 行为不对") end
         if not DevGate.require("dev.asset_viewer") then error("恢复后应当又能 require") end
+    end)
+
+    -- 任务链：接 → 击杀推进 step → 交付拿奖励，全部走 data/quests.json
+    checkAction("quest chain", function()
+        local Quests = require("systems.quests")
+        local StoryManager = require("StoryManager")
+        local Player = require("player")
+
+        local backupProgress = Player.data.progress
+        local backupQuests = Player.data.quests
+        local backupStatus = Player.data.questStatus
+        Player.data.progress = {}
+        Player.data.quests = {}
+        Player.data.questStatus = ""
+
+        local ok, err = pcall(function()
+            if Quests.state("kill_boss") ~= "notStarted" then error("初始状态不对") end
+            if not Quests.canAccept("kill_boss") then error("初始应当可接") end
+
+            local effects = Quests.accept("kill_boss")
+            if not effects or not effects.spawnBoss then error("接任务没返回 BOSS 坐标") end
+            if Quests.state("kill_boss") ~= "active" then error("接了之后应为 active") end
+            if Quests.canTurnIn("kill_boss") then error("刚接就能交？") end
+
+            local q = Player.data.quests[1]
+            if not q or q.id ~= "kill_boss" then error("任务没进日志") end
+            if q.name ~= StoryManager.getText("quest.boss_title") then error("任务名不是数据里的") end
+
+            -- 打死 BOSS：step 必须推进到 2（旧代码只改 questStatus，导致永远交不掉）
+            if not Quests.onBossKilled("kill_boss") then error("onBossKilled 没生效") end
+            if Quests.step("kill_boss") ~= 2 then error("击杀后 step 不是 2: " .. tostring(Quests.step("kill_boss"))) end
+            if Quests.state("kill_boss") ~= "killed" then error("击杀后状态不对") end
+            if not Quests.canTurnIn("kill_boss") then error("击杀后应当可交付") end
+
+            local reward = Quests.turnIn("kill_boss")
+            if not reward or #reward ~= 1 or reward[1].id ~= 20 then error("奖励清单不对") end
+            if Quests.state("kill_boss") ~= "done" then error("交付后应为 done") end
+            if Quests.greetText("kill_boss") ~= StoryManager.getText("merchant.greet_quest_done") then
+                error("交付后台词不对")
+            end
+        end)
+
+        Player.data.progress = backupProgress
+        Player.data.quests = backupQuests
+        Player.data.questStatus = backupStatus
+        if not ok then error(err) end
+    end)
+
+    -- 商店对话页真的能点到"接受任务"（几何与点击共用同一份坐标）
+    checkAction("shop quest click", function()
+        local Merchant = require("merchant")
+        local ShopUI = require("shop_ui")
+        local Dialogue = require("ui.shop.dialogue")
+        local Quests = require("systems.quests")
+        local Player = require("player")
+        local S = require("ui.shop.shared")
+
+        local backupProgress = Player.data.progress
+        local backupQuests = Player.data.quests
+        local backupStatus = Player.data.questStatus
+        Player.data.progress = {}
+        Player.data.quests = {}
+        Player.data.questStatus = ""
+
+        local ok, err = pcall(function()
+            ShopUI.open(Merchant.list[1])
+            local bx, by, bw, bh = S.WIN.x + 60, S.WIN.y + 260, 120, 40
+            local clicked = Dialogue.click(ShopUI, bx + bw / 2, by + bh / 2, 1)
+            if not clicked then error("对话页的接任务按钮点不到") end
+            if Quests.state("kill_boss") ~= "active" then error("点完没进入进行中") end
+        end)
+
+        Player.data.progress = backupProgress
+        Player.data.quests = backupQuests
+        Player.data.questStatus = backupStatus
+        App.switchTo("title")
+        if not ok then error(err) end
     end)
 
     local failed = 0

@@ -7,8 +7,8 @@ local Player = require("player")
 local QuestGuide = {}
 
 function QuestGuide.draw()
-    local StoryManager = require("StoryManager")
-    if StoryManager.getVar("boss_quest_step") ~= 1 then return end
+    local Quests = require("systems.quests")
+    if not Quests.isActive("kill_boss") then return end
 
     local Monster = require("monster")
     local boss

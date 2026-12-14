@@ -17,5 +17,17 @@
     "quest_accept": "已接受任务",
     "quest_complete": "任务完成",
     "item_get": "获得了"
+  },
+  "ui": {
+    "quest": {
+      "accept": "接受任务",
+      "turnin": "交付任务"
+    }
+  },
+  "gameover": {
+    "title": "胜 败 乃 兵 家 常 事",
+    "death_count": "当前轮回次数: %d",
+    "flavor": "由于世界线的变动，怪物变强了，物价也上涨了...",
+    "revive": "重生 (回到标题)"
   }
 }

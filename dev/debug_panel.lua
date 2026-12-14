@@ -301,14 +301,25 @@ function Debug.mousepressed(x, y, button)
                 StoryManager.addVar(k, 1)
                 local newVal = StoryManager.getVar(k)
                 Debug.log(k.." -> "..newVal)
-                -- 触发剧情逻辑
-                if k == "boss_quest_step" and newVal == 1 then
-                     local Monster = require("monster")
-                     local hasBoss = false
-                     for _,m in ipairs(Monster.list) do if m.isBoss then hasBoss=true break end end
-                     if not hasBoss then Monster.spawnBoss(0, -3200); Debug.log("BOSS Generated") end
-                     Player.data.questStatus = "active"
-                     Player.addOrUpdateQuest("kill_boss", "讨伐魔王(Debug)", "击败北方(0,-3200)的魔王")
+                -- 变量对上了哪个任务的 stepVar，就按那个任务的规则补 BOSS
+                local Quests = require("systems.quests")
+                for _, qid in ipairs(Quests.ids()) do
+                    local def = Quests.get(qid)
+                    if def.stepVar == k then
+                        local state = Quests.state(qid)
+                        if state == "active" then
+                            local Monster = require("monster")
+                            local hasBoss = false
+                            for _, m in ipairs(Monster.list) do if m.isBoss then hasBoss = true break end end
+                            if not hasBoss then
+                                local spawn = Quests.bossSpawn(qid) or { x = 0, y = -3200 }
+                                Monster.spawnBoss(spawn.x, spawn.y)
+                                Debug.log("BOSS Generated")
+                            end
+                        elseif state == "killed" then
+                            Debug.log(qid .. " 可交付")
+                        end
+                    end
                 end
                 return true
             end

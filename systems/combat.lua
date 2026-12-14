@@ -431,13 +431,11 @@ function Combat.makeRewardHandler(payload)
             local reward = payload.reward or {}
 
             if payload.isBoss then
-                Player.data.questStatus = "killed"
+                -- 任务推进与文案都在 systems/quests.lua + data/quests.json 里，
+                -- 这里只负责"BOSS 死了"这个事实（以前这段还漏了把 step 推到 2）
+                local Quests = require("systems.quests")
+                Quests.onBossKilled(payload.questId or "kill_boss")
                 require("pickup").create(payload.x, payload.y, "coin", reward.coin or 5000)
-                Player.addOrUpdateQuest(
-                    "kill_boss",
-                    "讨伐魔王 (可交付)",
-                    "魔王已被击败！快回去找商人领赏。"
-                )
             else
                 local exp = reward.exp or (payload.level * 20)
                 local gold = reward.gold or (payload.level * 5)

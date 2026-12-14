@@ -1,0 +1,35 @@
+{
+  "kill_boss": {
+    "id": "kill_boss",
+    "stepVar": "boss_quest_step",
+    "steps": { "notStarted": 0, "active": 1, "killed": 2, "done": 3 },
+    "titleKey": "quest.boss_title",
+    "descKeys": {
+      "start": "quest.boss_desc_start",
+      "killed": "quest.boss_desc_finish",
+      "done": "quest.boss_desc_done"
+    },
+    "greetKeys": {
+      "0": "merchant.greet_quest_start",
+      "1": "merchant.greet_quest_active",
+      "2": "merchant.greet_quest_killed",
+      "3": "merchant.greet_quest_done"
+    },
+    "buttonKeys": {
+      "accept": "ui.quest.accept",
+      "turnIn": "ui.quest.turnin"
+    },
+    "toastKeys": {
+      "accept": "system.quest_accept",
+      "turnIn": "system.quest_complete"
+    },
+    "accept": { "step": 1, "status": "active", "spawnBoss": { "x": 0, "y": -3200 } },
+    "onKill": { "step": 2, "status": "killed" },
+    "turnIn": {
+      "step": 3,
+      "status": "done",
+      "reward": [ { "id": 20, "count": 1 } ]
+    },
+    "bossSpawn": { "x": 0, "y": -3200 }
+  }
+}

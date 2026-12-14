@@ -25,29 +25,56 @@ local SHOP_DATA = loadShopData()
 -- 商品表是运行态（买一次就减少库存），所以每次构造一份新表，不共享数据文件里的对象
 local function buildItems(shopId)
     local list = {}
-    for _, entry in ipairs(SHOP_DATA[shopId] or {}) do
-        if entry.id then
-            table.insert(list, { id = entry.id, price = entry.price, stock = entry.stock })
+    local entry = SHOP_DATA[shopId] or {}
+    for _, item in ipairs(entry.items or {}) do
+        if item.id then
+            table.insert(list, { id = item.id, price = item.price, stock = item.stock })
         end
     end
     return list
 end
 
-Merchant.list = {
-    {
-        x = 64, y = 32, w = 32, h = 32,
-        name = "商人",
-        shopId = "default",
-        items = buildItems("default"),
+-- NPC 本身（名字/挂哪个任务/相对玩家的摆放偏移）也来自数据；
+-- 真正的世界坐标在 Game.load 里按"玩家身边找空地"算出来
+local function buildNpc(shopId)
+    local entry = SHOP_DATA[shopId] or {}
+    local npc = entry.npc or {}
+    local offset = npc.offset or {}
+    return {
+        w = 32,
+        h = 32,
+        name = npc.name or "商人",
+        nameKey = npc.nameKey,
+        questId = npc.questId,
+        spawnOffset = { x = offset.x or 64, y = offset.y or 0 },
+        shopId = shopId,
+        items = buildItems(shopId),
     }
+end
+
+Merchant.list = {
+    buildNpc("default")
 }
+
+-- NPC 显示名：优先走剧情文本，加载顺序上 StoryManager 可能在 Merchant 之后才 load，
+-- 所以每次绘制时才取文本，而不是在 require 时定死
+function Merchant.displayName(npc)
+    if not npc then return "" end
+    if not npc.nameKey then return npc.name end
+    local StoryManager = require("StoryManager")
+    local text = StoryManager.getText(npc.nameKey)
+    if type(text) == "string" and text:find("Missing Text", 1, true) == nil then
+        return text
+    end
+    return npc.name
+end
 
 function Merchant.draw(camX, camY)
     for _, npc in ipairs(Merchant.list) do
         love.graphics.setColor(1, 1, 0)
         love.graphics.rectangle("fill", npc.x - camX, npc.y - camY, npc.w, npc.h)
         love.graphics.setColor(1, 1, 1)
-        love.graphics.print(npc.name, npc.x - camX, npc.y - camY - 20)
+        love.graphics.print(Merchant.displayName(npc), npc.x - camX, npc.y - camY - 20)
     end
 end
 

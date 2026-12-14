@@ -84,22 +84,27 @@ function Game.load()
 
     HUD.load()
 
-    -- 商人摆在玩家右侧，同样找空地
+    -- 商人摆在玩家身边，具体偏移量来自 data/shop.json
     for _, npc in ipairs(Merchant.list) do
-        npc.x, npc.y = Core.findSpawnPoint(Player.data.x + 64, Player.data.y, 20)
+        local offset = npc.spawnOffset or { x = 64, y = 0 }
+        npc.x, npc.y = Core.findSpawnPoint(Player.data.x + offset.x, Player.data.y + offset.y, 20)
     end
 
     Game.player = Player.data
 
     Player.recalcStats() -- 应用装备加成
 
-    -- 讨伐任务进行中就保证 BOSS 存在
-    if Player.data.questStatus == "active" then
+    -- 讨伐任务进行中就保证 BOSS 存在（任务状态与坐标都来自 data/quests.json）
+    local Quests = require("systems.quests")
+    if Quests.isActive("kill_boss") then
         local hasBoss = false
         for _, m in ipairs(Monster.list) do
             if m.isBoss then hasBoss = true break end
         end
-        if not hasBoss then Monster.spawnBoss(0, -3200) end
+        if not hasBoss then
+            local spawn = Quests.bossSpawn("kill_boss") or { x = 0, y = -3200 }
+            Monster.spawnBoss(spawn.x, spawn.y)
+        end
     end
 
     Camera.follow(Game.player)
@@ -163,7 +168,7 @@ function Game.draw()
 
     if Game.nearMerchant then
         love.graphics.setColor(1, 1, 1)
-        love.graphics.print("按 Z 键与 " .. Game.nearMerchant.name .. " 交谈", 200, 50)
+        love.graphics.print("按 Z 键与 " .. Merchant.displayName(Game.nearMerchant) .. " 交谈", 200, 50)
     end
 
     -- 4. 工具层：框选预览 / 挖掘进度

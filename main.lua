@@ -101,6 +101,7 @@ function love.load(args)
     ItemManager.preloadAll()
     require("CreativeManager").init()
     StoryManager.load()
+    require("systems.quests").load()
     Settings.init(App.audio.music)
 
     -- 与场景无关、每帧都要跑的系统
