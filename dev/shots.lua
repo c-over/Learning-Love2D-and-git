@@ -103,6 +103,19 @@ function Shots.start()
                 })
             end,
         },
+        {
+            scene = "battle", file = "10b_battle_attack.png",
+            setup = function()
+                local Coords = require("ui.coords")
+                Battle.enterBattle(1, {
+                    name = "史莱姆", hp = 60, maxHp = 60, attack = 3, level = 2,
+                    escapeChance = 0.5, isBoss = false,
+                })
+                -- 点「攻击」触发一次结算：日志、飘字、震动都会出现
+                local x, y = Coords.toScreen(60, 482)
+                require("core.app").mousepressed(x, y, 1)
+            end,
+        },
         { scene = "settings", file = "11_settings.png" },
     }
 

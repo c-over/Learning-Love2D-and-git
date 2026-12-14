@@ -1,9 +1,8 @@
 -- scenes/battle.lua
--- 战斗画面：底图仍是 Game，上层是 BattleMenu 与特效。
--- 注意：旧 main 把按键转给 Battle.keypressed（该函数并不存在），这里改走 BattleMenu。
+-- 战斗画面：底图仍是 Game，上层是战斗面板与特效。
 local Game = require("game")
 local Battle = require("battle")
-local BattleMenu = require("BattleMenu")
+local BattlePanel = require("ui.battle_panel")
 local EffectManager = require("EffectManager")
 local Scene = require("core.scene")
 
@@ -13,19 +12,19 @@ return Scene.new("battle", {
     end,
     draw = function()
         Game.draw()
-        BattleMenu.draw()
+        BattlePanel.draw()
         EffectManager.draw(0, 0)
     end,
     keypressed = function(key)
-        BattleMenu.keypressed(key)
+        BattlePanel.keypressed(key)
     end,
     mousepressed = function(x, y, button)
-        return BattleMenu.mousepressed(x, y, button)
+        return BattlePanel.mousepressed(x, y, button)
     end,
     mousemoved = function(x, y)
-        BattleMenu.mousemoved(x, y)
+        BattlePanel.mousemoved(x, y)
     end,
     wheelmoved = function(x, y)
-        BattleMenu.wheelmoved(x, y)
+        BattlePanel.wheelmoved(x, y)
     end,
 })

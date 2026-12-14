@@ -50,6 +50,8 @@ function love.load(args)
     local smoke = hasFlag(args, "--smoke")
     local shots = hasFlag(args, "--shots")
     if smoke or shots then
+        -- 测试模式不落盘：避免冒烟/截图改掉真实存档
+        Config.saveEnabled = false
         -- 出错时把堆栈打到控制台并退出，而不是停在蓝屏
         love.errorhandler = function(msg)
             io.stderr:write("[DEV ERROR] " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")

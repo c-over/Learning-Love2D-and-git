@@ -128,6 +128,7 @@ function Player.takeDamage(amount)
     local actualDmg = math.max(amount - def, 1)
     Player.data.hp = math.max(Player.data.hp - actualDmg, 0)
     Player.save()
+    return actualDmg
 end
 
 function Player.addHP(v) 
@@ -289,30 +290,6 @@ function Player.updateBuffs(dt)
     end
 end
 
--- 4. [新增] 战斗模式下的 Buff 结算 (在 Battle 回合开始调用)
--- 返回 true 表示因 Buff 死亡
-function Player.handleBattleTurnBuffs()
-    local GameUI = require("game_ui")
-    local died = false
-    
-    for id, buff in pairs(Player.data.buffs) do
-        -- 扣除回合数
-        if buff.turns then
-            buff.turns = buff.turns - 1
-            
-            -- 中毒结算
-            if id == "poison" then
-                Player.takeDamage(buff.val)
-                GameUI.addFloatText("中毒 -"..buff.val, 120, 400, {0.6, 0, 0.8}) -- 战斗UI位置
-                if Player.data.hp <= 0 then died = true end
-            end
-            
-            -- 回合结束移除
-            if buff.turns <= 0 then
-                Player.removeBuff(id)
-            end
-        end
-    end
-    return died
-end
+-- 4. 战斗回合的 Buff 结算已移入 systems/combat.lua（原来这里直接调 game_ui 飘字，
+--    属于「规则层反向依赖 UI」；现在由 combat 发事件、ui/battle_panel 负责显示）。
 return Player

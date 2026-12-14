@@ -161,6 +161,128 @@ function SelfTest.run()
         end
     end)
 
+    -- 战斗规则层：不画图、只跑数据
+    checkAction("combat rules", function()
+        local Combat = require("systems.combat")
+        local Player = require("player")
+
+        local saved = {
+            hp = Player.data.hp, maxHp = Player.data.maxHp,
+            defense = Player.data.defense, mp = Player.data.mp,
+        }
+
+        local ok, err = pcall(function()
+            -- 1) 普攻：扣血 + 全套表现事件
+            Combat.reset({ name = "测试怪", hp = 100, maxHp = 100, attack = 5, escapeChance = 0 }, 1, nil)
+            Combat.onEnd = nil
+            if not Combat.attack() then error("普攻被拒绝") end
+            if Combat.state.enemy.hp >= 100 then error("普攻没有扣血") end
+
+            local kinds = {}
+            for _, ev in ipairs(Combat.drainEvents()) do kinds[ev.kind] = true end
+            for _, k in ipairs({ "log", "float", "shake", "effect", "anim", "flash" }) do
+                if not kinds[k] then error("普攻缺少事件: " .. k) end
+            end
+
+            -- 2) 胜利流程：伤害致死 -> acting -> victory -> onEnd("win")
+            Combat.reset({ name = "脆皮", hp = 1, maxHp = 1, attack = 1, escapeChance = 0 }, 1, nil)
+            local ended
+            Combat.onEnd = function(r) ended = r end
+            Combat.attack()
+            for _ = 1, 240 do Combat.update(1 / 60) end
+            if ended ~= "win" then error("胜利未结算，onEnd=" .. tostring(ended)) end
+
+            -- 3) 防御减半（敌人 attack=100，减半后应落在 45±10）
+            Player.data.maxHp, Player.data.hp, Player.data.defense = 9999, 9999, 0
+            Combat.reset({ name = "大力", hp = 100, maxHp = 100, attack = 100, escapeChance = 0 }, 1, nil)
+            Combat.onEnd = nil
+            Combat.state.isDefending = true
+            Combat.processEnemyTurn()
+            local dmg = 9999 - Player.data.hp
+            if dmg < 35 or dmg > 60 then error("防御减伤不对，实际扣血 " .. dmg) end
+
+            -- 4) 逃跑：escapeChance=1 直接结束
+            Combat.reset({ name = "胆小鬼", hp = 10, maxHp = 10, attack = 1, escapeChance = 1 }, 1, nil)
+            local escaped
+            Combat.onEnd = function(r) escaped = r end
+            Combat.escape()
+            if escaped ~= "escape" then error("逃跑未结算，onEnd=" .. tostring(escaped)) end
+        end)
+
+        Combat.onEnd = nil
+        Player.data.hp, Player.data.maxHp = saved.hp, saved.maxHp
+        Player.data.defense, Player.data.mp = saved.defense, saved.mp
+        if not ok then error(err) end
+    end)
+
+    -- 架构约束：规则层不许碰 UI，静态检查防止以后又粘回去
+    checkAction("layering guard", function()
+        local function src(path)
+            local content = love.filesystem.read(path)
+            if not content then error("读不到 " .. path) end
+            return content
+        end
+
+        local banned = { "love.graphics", "EffectManager", "ui.c" .. "oords", "ui.battle_panel", "game_ui" }
+        local function stripComments(text)
+            local kept = {}
+            for line in text:gmatch("[^\n]+") do
+                if not line:match("^%s*%-%-") then table.insert(kept, line) end
+            end
+            return table.concat(kept, "\n")
+        end
+
+        for _, layer in ipairs({ "systems/combat.lua", "MonsterAI.lua" }) do
+            local body = stripComments(src(layer))
+            for _, word in ipairs(banned) do
+                if body:find(word, 1, true) then
+                    error(layer .. " 里出现了 UI 依赖: " .. word)
+                end
+            end
+        end
+
+        -- 控制层（battle.lua）不该自己算伤害
+        if stripComments(src("battle.lua")):find("dmg", 1, true) then
+            error("battle.lua 里还有伤害计算，应该留在 systems/combat")
+        end
+    end)
+
+    -- 端到端：从「点攻击按钮」到「打赢回地图」，走一遍真实输入链路
+    checkAction("battle playthrough", function()
+        local App = require("core.app")
+        local Coords = require("ui.coords")
+        local Battle = require("battle")
+
+        local Player = require("player")
+        local hpBefore = Player.data.hp
+
+        Battle.enterBattle(999, {
+            name = "纸片怪", hp = 5, maxHp = 5, attack = 1, level = 1,
+            escapeChance = 0, isBoss = false,
+        })
+
+        for _ = 1, 6 do App.update(1 / 60) end
+        if App.scene ~= "battle" then error("没进入战斗场景") end
+
+        -- 点「攻击」：按钮在 (POS_CMD_X, panelY+25)，虚拟坐标 (60, 482)
+        local x, y = Coords.toScreen(60, 482)
+        App.mousepressed(x, y, 1)
+
+        local frames = 0
+        while App.scene == "battle" and frames < 400 do
+            App.update(1 / 60)
+            App.draw()
+            frames = frames + 1
+        end
+
+        if App.scene ~= "game" then
+            error("战斗结束后没有回到地图，当前 " .. tostring(App.scene) .. " / " .. tostring(Battle.state().phase))
+        end
+        if frames >= 400 then error("战斗超时未结束") end
+
+        Player.data.hp = hpBefore
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

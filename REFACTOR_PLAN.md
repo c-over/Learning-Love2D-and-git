@@ -122,12 +122,25 @@ firstgame2/
 - 新增 `dev/shots.lua`（`love . --shots`）：逐屏截图存到存档目录 `shots/`，补上"冒烟测试只验证不崩、不验证坐标"的缺口。本次已逐张核对 13 屏（标题 / 游戏 HUD / 暂停菜单六页 / 商店对话·买入·卖出 / 战斗 / 设置）。
 - 冒烟测试扩到 14 项，新增两组：五种窗口尺寸下 `toScreen↔toVirtual` 往返与等比校验；网格格子命中往返 + 上下滚动边界。
 
+### 2026-12-14：P3 第三步（战斗层：规则与界面分开）
+
+原来的问题是**方向反了**：`battle.lua` 顶着"规则"的名字，真正的回合状态、敌人对象、日志、飘字全在 `BattleMenu.state` 里；`MonsterAI` 和 `Player.handleBattleTurnBuffs` 直接 require `BattleMenu` / `game_ui` 去画飘字、放特效。规则层反向依赖界面层。
+
+- 新增 `systems/combat.lua`（规则层）：回合状态机、伤害/防御/逃跑/法术/物品结算、敌人行动执行、Buff 回合结算、奖励结算。**不碰 `love.graphics` / `EffectManager` / `Coords`**，需要让玩家看见的东西一律 `emit` 成事件（`log`/`float`/`shake`/`effect`/`anim`/`flash`），由界面层消费。
+- 新增 `ui/battle_panel.lua`（界面层，原 `BattleMenu`）：绘制、输入、把事件翻译成日志行/飘字/震动/特效/受击闪白与动画帧；`activeTab`、日志、飘字、震屏、动画帧这些纯表现状态都留在这里。
+- `battle.lua` 从 252 行降到 60 行，退化为控制层门面：串起 `start`（规则 + 界面 + 音乐 + 切场景）、`enterBattle`（带奖励结算）、`update`。胜负后的场景路由（赢/逃回地图、输进 gameover）集中在这里，不再藏在奖励闭包里。
+- `MonsterAI.lua` 只保留「这个回合做什么」的决策（`MonsterAI.decide`），不再执行伤害、不再引 UI。
+- `Player.handleBattleTurnBuffs` 删除（它内部 require `game_ui` 画飘字）；中毒回合结算移入 combat，改为发事件。`Player.takeDamage` 改为返回实际伤害，规则层不再自己重复算一遍防御。
+- 删除 `BattleMenu.lua`；`scenes/battle.lua` 改为 `Battle.update` + `BattlePanel.draw/输入`。
+- 冒烟测试扩到 17 项：`combat rules`（普攻扣血与事件齐全、致死→victory→onEnd("win")、防御减伤落在 45±10、escapeChance=1 直接结束）、`layering guard`（静态检查规则层不许出现 UI 依赖）、`battle playthrough`（真实点击「攻击」→ 打赢 → 回地图，全链路）。
+- 顺带解决存档副作用：`Config.saveEnabled` 开关，`--smoke` / `--shots` 下不写盘，测试不再污染真实存档（之前一次冒烟把 exp 打进存档，已回滚）。
+
 ### 遗留（下一步）
 
-1. `battle`(252) + `BattleMenu`(616) 仍互相 require：规则层应拿掉 `love.graphics`，状态从 UI 里搬进 `systems/combat.lua`。
-2. `shop_ui`(600) 尚未拆面板，也没用 `ui/pause/shared` 的格子渲染器。
-3. 存档 schema 仍是直接序列化运行态。
-4. 每次改动后跑 `love . --smoke` 做回归；它目前会顺带写一次存档，后续给 smoke 加 no-save 开关。
-5. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
+1. `shop_ui`(600) 尚未拆面板，也没用 `ui/pause/shared` 的格子渲染器。
+2. 存档 schema 仍是直接序列化运行态。
+3. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
+4. `game_ui`(474) 仍是大地图 HUD + 飘字 + 快捷栏混在一起，`pickup`/`shop_ui`/`item` 等都通过 `GameUI.addFloatText` 跨界调它，优先级低于 shop_ui。
+
 
 

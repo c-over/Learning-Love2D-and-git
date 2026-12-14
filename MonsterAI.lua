@@ -1,54 +1,48 @@
+-- MonsterAI.lua
+-- 敌人决策层：只回答「这个回合做什么」，不执行伤害、不碰 UI、不产生特效。
+-- 执行在 systems/combat.lua，表现（飘字/特效/震动）由它发事件给 ui/battle_panel.lua。
 local MonsterAI = {}
--- 注意：这里只引用 BattleMenu 用于显示 UI，不引用 Battle 用于逻辑，防止循环
-local BattleMenu = require("BattleMenu") 
-local Player = require("player")
-local EffectManager = require("EffectManager")
-local Coords = require("ui.coords") 
 
--- AI 行为库
 local Behaviors = {}
 
--- 1. 默认 AI
-Behaviors["default"] = function(enemy)
+Behaviors["default"] = function(enemy) -- luacheck: ignore enemy
     return {
         type = "attack",
         name = "普通攻击",
         damageMult = 1.0,
         effect = "hit_physical",
-        color = {1, 1, 1}
+        color = { 1, 1, 1 },
     }
 end
--- 2. 蝙蝠 AI
-Behaviors["bat"] = function(enemy)
-    -- 30% 概率使用毒牙
+
+Behaviors["bat"] = function(enemy) -- luacheck: ignore enemy
     if love.math.random() < 0.3 then
         return {
-            type = "debuff", -- 新类型
+            type = "debuff",
             name = "剧毒之牙",
             damageMult = 0.8,
             buffId = "poison",
-            turns = 3,    -- 战斗持续 3 回合
-            duration = 15, -- 地图持续 15 秒
-            value = 5,    -- 每跳 5 点伤害
+            turns = 3,
+            duration = 15,
+            value = 5,
             effect = "hit_physical",
-            color = {0.4, 0, 0.8}
+            color = { 0.4, 0, 0.8 },
         }
     end
-    
-    -- 默认攻击
+
     return {
         type = "attack",
         name = "超声波",
         damageMult = 1.0,
         effect = "hit_physical",
-        color = {0.8, 0.8, 1}
+        color = { 0.8, 0.8, 1 },
     }
 end
--- 3. 魔王 BOSS AI
+
 Behaviors["demon_king"] = function(enemy)
     local hpPct = enemy.hp / enemy.maxHp
-    
-    -- 阶段 3: < 30% 血
+
+    -- 阶段 3：< 30%
     if hpPct < 0.3 then
         local roll = love.math.random()
         if roll < 0.3 then
@@ -57,7 +51,7 @@ Behaviors["demon_king"] = function(enemy)
                 name = "暗影治愈",
                 amount = math.floor(enemy.maxHp * 0.15),
                 effect = "heal",
-                color = {0.5, 0, 0.5}
+                color = { 0.5, 0, 0.5 },
             }
         elseif roll < 0.6 then
             return {
@@ -65,12 +59,12 @@ Behaviors["demon_king"] = function(enemy)
                 name = "深渊爆裂",
                 damageMult = 2.5,
                 effect = "explosion",
-                color = {0.6, 0, 0.8}
+                color = { 0.6, 0, 0.8 },
             }
         end
     end
 
-    -- 阶段 2: < 70% 血
+    -- 阶段 2：< 70%
     if hpPct < 0.7 then
         if love.math.random() < 0.4 then
             return {
@@ -78,92 +72,33 @@ Behaviors["demon_king"] = function(enemy)
                 name = "毁灭重击",
                 damageMult = 1.5,
                 effect = "explosion",
-                color = {1, 0.5, 0}
+                color = { 1, 0.5, 0 },
             }
         end
     end
 
-    -- 阶段 1: 默认
+    -- 阶段 1
     return {
         type = "attack",
         name = "暗黑之触",
         damageMult = 1.0,
         effect = "hit_physical",
-        color = {0.8, 0, 0}
+        color = { 0.8, 0, 0 },
     }
 end
 
--- === 执行入口 ===
-function MonsterAI.executeTurn(enemy)
-    -- 1. 查找 AI，如果找不到则使用默认
-    local aiType = enemy.aiType or "default"
-    local aiFunc = Behaviors[aiType] or Behaviors["default"]
-    
-    -- 2. 决策
-    local action = aiFunc(enemy)
-    
-    -- 3. 执行
-    local w, h = Coords.virtualWidth, Coords.virtualHeight
-    if action.type == "debuff" then
-        -- 既造成伤害，又施加 Buff
-        local baseDmg = enemy.attack or (enemy.level * 8)
-        local rawDmg = math.floor(baseDmg * action.damageMult)
-        
-        -- 扣血
-        if BattleMenu.state.isDefending then rawDmg = math.floor(rawDmg * 0.5) end
-        Player.takeDamage(rawDmg)
-        
-        -- 施加状态
-        Player.addBuff(action.buffId, action.duration, action.turns, action.value)
-        
-        -- 反馈
-        BattleMenu.triggerShake(5)
-        BattleMenu.addLog(enemy.name.." 使用 "..action.name.."！你中毒了！")
-        BattleMenu.addFloatText("中毒", "player", {0.6, 0, 0.8})
-        
-        -- 特效
-        local h = Coords.virtualHeight
-        EffectManager.spawn(action.effect, 100, h-150, action.color, 2)
+-- 决策入口：返回一个纯数据行动描述
+function MonsterAI.decide(enemy)
+    local aiFunc = Behaviors[enemy.aiType or "default"] or Behaviors["default"]
+    return aiFunc(enemy)
+end
 
-    elseif action.type == "heal" then
-        -- 回血
-        enemy.hp = math.min(enemy.hp + action.amount, enemy.maxHp)
-        
-        BattleMenu.addLog(enemy.name .. " 使用了 " .. action.name)
-        BattleMenu.addFloatText("+"..action.amount, "enemy", {0, 1, 0})
-        
-        -- 特效位置：怪物中心 (居中偏上)
-        local cx = w / 2
-        local cy = (h - 160) / 2 
-        EffectManager.spawn(action.effect, cx, cy, action.color, 3)
-        
-    elseif action.type == "attack" then
-        -- 攻击
-        local baseDmg = enemy.attack or (enemy.level * 10)
-        local rawDmg = math.floor(baseDmg * action.damageMult * love.math.random(90,110)/100)
-        
-        -- 防御判定 (读取 UI 状态)
-        if BattleMenu.state.isDefending then
-            rawDmg = math.floor(rawDmg * 0.5)
-            BattleMenu.addLog("防御生效！伤害减半。")
-        end
-        
-        -- 扣血
-        Player.takeDamage(rawDmg)
-        
-        local def = Player.data.defense or 0
-        local actualDmg = math.max(rawDmg - def, 1)
-        
-        BattleMenu.triggerShake(action.damageMult > 1.2 and 10 or 5)
-        BattleMenu.addLog(enemy.name .. " 施放 " .. action.name .. " 造成 " .. actualDmg .. " 伤害")
-        BattleMenu.addFloatText("-"..actualDmg, "player", {1, 0.2, 0.2})
-        
-        -- 特效位置：玩家位置 (左下角上方)
-        local px = 100
-        local py = h - 150
-        EffectManager.spawn(action.effect, px, py, action.color, 2)
-    
-    end
+-- 供外部查看有哪些 AI（调试/素材检查用）
+function MonsterAI.listBehaviors()
+    local names = {}
+    for name in pairs(Behaviors) do table.insert(names, name) end
+    table.sort(names)
+    return names
 end
 
 return MonsterAI

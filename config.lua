@@ -54,7 +54,11 @@ local function cleanDataForSave(t, level)
     return res
 end
 
+-- 开发模式（--smoke / --shots）下关掉写盘，避免测试把真实存档改掉。
+Config.saveEnabled = true
+
 function Config.save()
+    if not Config.saveEnabled then return end
     local safeData = cleanDataForSave(Config.data)
     local str = json.encode(safeData, {indent = true})
     love.filesystem.write("save.json", str)
