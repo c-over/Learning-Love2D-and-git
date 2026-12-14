@@ -758,6 +758,49 @@ function SelfTest.run()
         if Map.getTile(gx2 + 2, gy2 + 4) ~= "grass" then error('"." 空格子被写成了别的 tile') end
     end)
 
+    -- 物品使用效果走注册表：解析是数据、失败原因要能说出来
+    checkAction("item effects", function()
+        local ItemManager = require("ItemManager")
+        local ItemEffects = require("systems.item_effects")
+        local Player = require("player")
+
+        -- 1. 解析：治疗药水就是一条 addHP:50
+        local potion = ItemManager.get(1)
+        if type(potion.effects) ~= "table" or #potion.effects ~= 1 then error("治疗药水应有 1 条效果") end
+        if potion.effects[1].name ~= "addHP" or potion.effects[1].amount ~= 50 then error("治疗药水效果解析不对") end
+        -- get() 不该再改动数据表（旧实现会把 onUse 换成闭包）
+        if type(potion.onUse) ~= "string" then error("get() 污染了 onUse 字段") end
+
+        -- 2. 满血喝药水必须失败
+        Player.data.hp = Player.data.maxHp
+        local ok = ItemManager.use(1, Player)
+        if ok then error("满血喝药水竟然成功") end
+
+        -- 3. 掉血后成功，回 50 且不超过上限
+        Player.data.hp = Player.data.maxHp - 80
+        local before = Player.data.hp
+        ok = ItemManager.use(1, Player)
+        if not ok then error("掉血后喝药水失败") end
+        if Player.data.hp ~= math.min(before + 50, Player.data.maxHp) then error("回血数值不对") end
+
+        -- 4. 没有返回值的效果（addGold）也要算成功
+        local gold = Player.data.gold
+        ok = ItemManager.use(5, Player)
+        if not ok then error("金币使用失败") end
+        if Player.data.gold ~= gold + 10 then error("金币没加对") end
+
+        -- 5. 登记但未实现的效果要明确报错，不能静默什么都不发生
+        ok, msg = ItemManager.use(4, Player)
+        if ok then error("锚的 dealDamage 应当报未实现") end
+        if not tostring(msg):find("还没实现") then error("未实现提示缺失: " .. tostring(msg)) end
+
+        -- 6. 未注册的效果名一律不认
+        if ItemEffects.has("no_such_effect") then error("未注册效果不该存在") end
+
+        Player.data.hp = Player.data.maxHp
+        Player.data.gold = gold
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

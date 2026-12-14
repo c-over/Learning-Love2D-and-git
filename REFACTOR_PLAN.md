@@ -245,12 +245,24 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 冒烟 30 → 31：`structures data`（JSON 结构合法、每个模板是矩形、水井中心写 water / 四角写 flower 且真进 `Map.data`、小屋的 `"."` 保持原地形不被写）。
 - 一致性验证：把 JSON 模板与旧 `structures.lua` 逐格比对一致；同种子（970146/900197）连续三次生成均为「总计 13」，可比（旧代码在 `--savecheck` 路径下不读档、每次新随机种子，数字不可直接对比）。
 
+### 2026-12-14：P4 第六步（物品使用效果登记制）
+
+`items.json` 里的 `"onUse": "addHP:50"` 原来是「字符串 → 闭包 → 运行时 `target[方法名]` 动态派发」：拼错名字只在控制台打一行 `Error: Target missing method`，玩家那边就是「用了没反应」；而且闭包是第一次 `get()` 时才生成并就地改写 `def.onUse`，数据表被污染。
+
+- 新增 `systems/item_effects.lua`：效果注册表。`register(name, handler)`、`has`、`isImplemented`、`apply`。已实现 `addHP / addMP / addGold / addLevel / gainExp`，每个都直接调用 `Player` 的明确接口，不再靠字符串反射。
+- `ItemManager` 改成加载期解析：`onUse` 拆成纯数据 `def.effects = { {name, amount}, ... }`（支持 `a:1|b:2` 多效果），并对着注册表校验；未注册的效果整条不生效并在启动时报物品 id 与名字。
+- `ItemManager.get()` 不再改写数据，`use()` 逐条执行、遇失败即停并回传原因。
+- **暴露一个真 bug**：`items.json` 里「锚」写的是 `dealDamage:50`（本意是投掷砸人），但 `Player` 从来没有 `dealDamage` 方法——一直静默失败。现在把它显式登记为「未实现」效果，使用时会提示「「dealDamage」效果还没实现」，等做投掷再实现，不擅自给它编一个打自己的行为。
+- **修一处会白扣物品的地方**：`Inventory:useItem` 不看结果直接 `removeItem`，满血喝药水会扣掉一瓶。现在失败不消耗（该函数目前没有调用方，但留着就是坑）。
+- 冒烟 31 → 32：`item effects`（解析成一条 `addHP:50`、`get()` 不得污染 `onUse`、满血使用必须失败、掉血后回血 50 且不超上限、无返回值的 `addGold` 也算成功、`dealDamage` 必须报未实现、未注册效果名不被承认）。
+- `04_menu_item.png` 与改动前一致（17 种物品图标/数量角标正常）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 2. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
 3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`pickup.lua` 没盘过。
-4. 数据驱动还剩：战斗奖励（`combat.lua` 里 `level*20` / `level*5` 写死，应该进怪物数据）、`ItemManager` 的 `onUse: "addHP:50"` 字符串解析。
+4. 数据驱动还剩：`combat.lua` 里 `level*20` / `level*5` 的战斗奖励兜底（数据里已有 `reward`，兜底可以先留着，等有第二种掉落再收）。
 5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通任务线做垂直切片）。
 
 

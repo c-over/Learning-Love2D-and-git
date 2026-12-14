@@ -99,8 +99,11 @@ end
 
 function Inventory:useItem(id, amount, category)
     category = category or ItemManager.getCategory(id)
-    ItemManager.use(id, Player)
+    -- 旧的写法不看结果直接扣物品：满血喝药水会白扣一瓶。用失败就别消耗。
+    local ok = ItemManager.use(id, Player)
+    if not ok then return false end
     self:removeItem(id, amount or 1, category)
+    return true
 end
 
 -- 交换两个物品在总表中的位置

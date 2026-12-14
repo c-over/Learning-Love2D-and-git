@@ -1,5 +1,6 @@
 local ItemManager = {}
 local json = require("dkjson")
+local ItemEffects = require("systems.item_effects")
 
 -- 1. [核心优化] 全局纹理缓存池
 -- 避免同一张图片被重复加载几百次
@@ -26,37 +27,59 @@ for sid, def in pairs(raw) do
 end
 table.sort(ItemManager.ids)
 
--- 解析 onUse
-local function parseOnUse(def)
-    if not def.onUse or type(def.onUse) ~= "string" or def.onUse == "" then return nil end
-    
-    local action, valueStr = def.onUse:match("([^:]+):(.+)")
-    if not action then action = def.onUse; valueStr = nil end
-    local value = tonumber(valueStr) or valueStr
-    
-    return function(target)
-        if not target then return false end
-        local func = target[action]
-        if type(func) == "function" then
-            -- [核心修改] 获取 Player 函数的返回值
-            local result = func(value) 
-            
-            -- 如果函数明确返回 false (例如满血)，则通过 return false 告知上层失败
-            if result == false then return false end
-            
-            return true
-        else
-            print(string.format("Error: Target missing method '%s'", tostring(action)))
-            return false
+-- 解析 onUse："addHP:50" / "addMP" / 多条用 | 分隔（"addHP:50|addMP:20"）
+-- 解析结果是纯数据 {name=..., amount=...}，不再生成闭包，也不改动物品定义
+local function parseEffects(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+
+    local effects = {}
+    for token in raw:gmatch("[^|]+") do
+        token = token:match("^%s*(.-)%s*$")
+        local name, amountStr = token:match("^([%a_][%w_]*):(%-?%d+%.?%d*)$")
+        if not name then
+            name = token:match("^([%a_][%w_]*)$")
+            amountStr = nil
+        end
+        if not name then
+            return nil, token -- 格式认不出来，交给调用方报错
+        end
+        table.insert(effects, { name = name, amount = amountStr and tonumber(amountStr) or nil })
+    end
+    if #effects == 0 then return nil, raw end
+    return effects
+end
+
+-- 加载期就把效果名对着注册表校验一遍：拼错立刻在启动时看到，而不是用了没反应
+local function validateEffects()
+    for _, id in ipairs(ItemManager.ids) do
+        local def = ItemManager.definitions[id]
+        if def.onUse ~= nil then
+            local effects, badToken = parseEffects(def.onUse)
+            if not effects then
+                print(string.format("[ItemManager] 物品 %d(%s) 的 onUse 格式无法识别: %q",
+                    id, tostring(def.name), tostring(badToken)))
+            else
+                local allKnown = true
+                for _, effect in ipairs(effects) do
+                    if not ItemEffects.has(effect.name) then
+                        allKnown = false
+                        print(string.format("[ItemManager] 物品 %d(%s) 用了未注册的效果: %s",
+                            id, tostring(def.name), effect.name))
+                    elseif not ItemEffects.isImplemented(effect.name) then
+                        print(string.format("[ItemManager] 物品 %d(%s) 的效果 %s 尚未实现（使用时会提示）",
+                            id, tostring(def.name), effect.name))
+                    end
+                end
+                -- 有未注册的效果就整条不生效，避免"一半有效一半静默失败"
+                def.effects = allKnown and effects or nil
+            end
         end
     end
 end
+validateEffects()
+
 function ItemManager.get(id)
-    local def = ItemManager.definitions[id]
-    if def and type(def.onUse) == "string" then
-        def.onUse = parseOnUse(def)
-    end
-    return def
+    return ItemManager.definitions[id]
 end
 
 function ItemManager.getAllIds() return ItemManager.ids end
@@ -68,19 +91,25 @@ function ItemManager.getCategory(id)
 end
 
 -- 使用物品
+-- 有多条效果时按顺序执行，只要有一条返回失败就停下，并把原因交回调用方
 function ItemManager.use(id, player)
     local def = ItemManager.get(id)
     if not def then return false, "物品不存在" end
-    if type(def.onUse) == "function" then
-        local ok = def.onUse(player) -- [修改] 获取闭包返回值
-        if ok then 
-            return true, "使用了 " .. def.name
-        else
-            return false, "当前无法使用" -- 失败信息
+
+    local effects = def.effects
+    if not effects then
+        -- 数据里写了 onUse 但效果未注册/未实现，也要说清楚原因
+        if type(def.onUse) == "string" and def.onUse ~= "" then
+            return false, "此物品效果尚未实现"
         end
-    else
         return false, "不可使用"
     end
+
+    for _, effect in ipairs(effects) do
+        local ok, message = ItemEffects.apply(effect, player)
+        if not ok then return false, message or "当前无法使用" end
+    end
+    return true, "使用了 " .. def.name
 end
 
 -- [核心优化] 获取图标
