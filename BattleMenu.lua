@@ -1,9 +1,9 @@
 local App = require("core.app")
 local BattleMenu = {}
 
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Player = require("player")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 local ItemManager = require("ItemManager")
 local MagicManager = require("MagicManager")
 local Config = require("config")
@@ -18,7 +18,7 @@ local GRID_ROWS = 2
 
 -- 布局常量
 -- 主面板宽度 = 总宽 - 日志区宽 - 间距
-local MAIN_PANEL_W = Layout.virtualWidth - LOG_PANEL_W - 10
+local MAIN_PANEL_W = Coords.virtualWidth - LOG_PANEL_W - 10
 local POS_STATUS_X = 20    
 local POS_CMD_X    = 20   
 local POS_GRID_X   = 120   
@@ -99,15 +99,15 @@ function BattleMenu.init(enemyPayload, enemyIndex, onResolve)
     
     BattleMenu.refreshLists()
     
-    local h = Layout.virtualHeight
+    local h = Coords.virtualHeight
     local gridY = h - PANEL_H + 40 
     
-    UIGrid.config("battle_grid", {
+    Grid.config("battle_grid", {
         cols = GRID_COLS, rows = GRID_ROWS,
         slotSize = SLOT_SIZE, margin = 5,
         startX = POS_GRID_X, startY = gridY
     })
-    UIGrid.useConfig("battle_grid")
+    Grid.useConfig("battle_grid")
 end
 
 -- === 数据刷新 ===
@@ -149,7 +149,7 @@ end
 
 local floatTexts = {}
 function BattleMenu.addFloatText(text, target, color)
-    local w, h = Layout.virtualWidth, Layout.virtualHeight
+    local w, h = Coords.virtualWidth, Coords.virtualHeight
     local x, y
     if target == "player" then x, y = 100, h - 150
     elseif target == "enemy" then x, y = w/2, h/2 - 80
@@ -159,11 +159,11 @@ end
 
 -- === 绘制辅助 ===
 local function drawIconButton(x, y, id, count, isEquipped, mpCost)
-    local sx, sy = Layout.toScreen(x, y)
-    local _, ss = Layout.toScreen(0, SLOT_SIZE)
+    local sx, sy = Coords.toScreen(x, y)
+    local _, ss = Coords.toScreen(0, SLOT_SIZE)
     
     local mx, my = love.mouse.getPosition()
-    local vx, vy = Layout.toVirtual(mx, my)
+    local vx, vy = Coords.toVirtual(mx, my)
     local isHover = vx >= x and vx <= x + SLOT_SIZE and vy >= y and vy <= y + SLOT_SIZE
     
     love.graphics.setColor(0, 0, 0, 0.5)
@@ -219,7 +219,7 @@ local function drawDynamicBar(entity, x, y, type, isFixed)
     else
         -- 怪物/BOSS 动态宽度
         local widthScale = 1.5 
-        local minW, maxW = 80, Layout.virtualWidth - 100
+        local minW, maxW = 80, Coords.virtualWidth - 100
         barW = math.max(minW, math.min(max * widthScale, maxW))
     end
     
@@ -227,7 +227,7 @@ local function drawDynamicBar(entity, x, y, type, isFixed)
     
     -- 3. 居中逻辑 (如果不是固定宽度，通常意味着是怪物，需要屏幕居中)
     if not isFixed then 
-        x = (Layout.virtualWidth - barW) / 2 
+        x = (Coords.virtualWidth - barW) / 2 
     end
 
     -- 4. 绘制条形
@@ -286,7 +286,7 @@ function BattleMenu.draw()
     love.graphics.setColor(0, 0, 0, 0.7) 
     love.graphics.rectangle("fill", 0, 0, realW, realH)
 
-    local w, h = Layout.virtualWidth, Layout.virtualHeight
+    local w, h = Coords.virtualWidth, Coords.virtualHeight
     
     -- 使用局部变量锁定震动状态，确保 push/pop 绝对配对
     local isShaking = BattleMenu.state.shake > 0
@@ -350,8 +350,8 @@ function BattleMenu.draw()
 
     -- 3. 绘制 UI 面板 (不震动)
     local panelY = h - PANEL_H
-    local sx, sy = Layout.toScreen(0, panelY)
-    local sw, sh = Layout.toScreen(w, PANEL_H)
+    local sx, sy = Coords.toScreen(0, panelY)
+    local sw, sh = Coords.toScreen(w, PANEL_H)
     love.graphics.setColor(0.1, 0.1, 0.12, 0.95)
     love.graphics.rectangle("fill", sx, sy, sw, sh)
     love.graphics.setColor(0.5, 0.5, 0.5)
@@ -371,12 +371,12 @@ function BattleMenu.draw()
     local gap = 10
     local cmds = {{t="攻击"}, {t="防御"}, {t="逃跑"}}
     local mx, my = love.mouse.getPosition()
-    local vx, vy = Layout.toVirtual(mx, my)
+    local vx, vy = Coords.toVirtual(mx, my)
     
     for i, c in ipairs(cmds) do
         local by = cmdY + (i-1)*(btnH+gap)
-        local bsx, bsy = Layout.toScreen(cmdX, by)
-        local bsw, bsh = Layout.toScreen(btnW, btnH)
+        local bsx, bsy = Coords.toScreen(cmdX, by)
+        local bsw, bsh = Coords.toScreen(btnW, btnH)
         local isHover = vx>=cmdX and vx<=cmdX+btnW and vy>=by and vy<=by+btnH
         love.graphics.setColor(isHover and {0.3,0.3,0.3} or {0.2,0.2,0.2})
         love.graphics.rectangle("fill", bsx, bsy, bsw, bsh, 4)
@@ -386,7 +386,7 @@ function BattleMenu.draw()
     end
     
     -- C. Grid
-    UIGrid.useConfig("battle_grid")
+    Grid.useConfig("battle_grid")
     local list = {}
     if BattleMenu.state.activeTab == "item" then list = BattleMenu.cachedItems
     elseif BattleMenu.state.activeTab == "skill" then list = BattleMenu.cachedSpells
@@ -400,8 +400,8 @@ function BattleMenu.draw()
     local tabs = { {k="item",t="物品"}, {k="skill",t="魔法"}, {k="equip",t="装备"} }
     for i, t in ipairs(tabs) do
         local tx = tabX + (i-1)*(tabW+10)
-        local tsx, tsy = Layout.toScreen(tx, tabY)
-        local tsw, tsh = Layout.toScreen(tabW, 20)
+        local tsx, tsy = Coords.toScreen(tx, tabY)
+        local tsw, tsh = Coords.toScreen(tabW, 20)
         if BattleMenu.state.activeTab == t.k then love.graphics.setColor(0.2,0.6,1) else love.graphics.setColor(0.3,0.3,0.3) end
         love.graphics.rectangle("fill", tsx, tsy, tsw, tsh, 3)
         love.graphics.setColor(1, 1, 1)
@@ -434,13 +434,13 @@ function BattleMenu.draw()
         if mp then love.graphics.setColor(0.4,0.6,1); love.graphics.print(mp, x+2, y+h-14) end
         if isEq then love.graphics.setColor(0,1,0); love.graphics.print("E", x+2, y+2) end
     end
-    UIGrid.drawAll(render, list, UIGrid.hoveredSlotIndex)
-    UIGrid.drawScrollbar(#list)
+    Grid.drawAll(render, list, Grid.hoveredSlotIndex)
+    Grid.drawScrollbar(#list)
 
     -- D. 右侧装备 (3x3 网格)
     local eqY = panelY + 25
     love.graphics.setColor(1,1,0.6)
-    love.graphics.print("装备", Layout.toScreen(POS_EQUIP_X, eqY-20))
+    love.graphics.print("装备", Coords.toScreen(POS_EQUIP_X, eqY-20))
     
     local eqSize = SLOT_SIZE
     local eqGap = 5
@@ -462,8 +462,8 @@ function BattleMenu.draw()
             end
         else
             -- 空格子
-            local sx, sy = Layout.toScreen(dx, dy)
-            local _, ss = Layout.toScreen(0, eqSize)
+            local sx, sy = Coords.toScreen(dx, dy)
+            local _, ss = Coords.toScreen(0, eqSize)
             love.graphics.setColor(1,1,1,0.1)
             love.graphics.rectangle("line", sx, sy, ss, ss, 4)
         end
@@ -472,8 +472,8 @@ function BattleMenu.draw()
     --F、绘制日志面板
     local logX = MAIN_PANEL_W + 5
     local logY = h - PANEL_H
-    local slx, sly = Layout.toScreen(logX, logY)
-    local slw, slh = Layout.toScreen(LOG_PANEL_W, PANEL_H)
+    local slx, sly = Coords.toScreen(logX, logY)
+    local slw, slh = Coords.toScreen(LOG_PANEL_W, PANEL_H)
     
     love.graphics.setColor(0, 0, 0, 0.8)
     love.graphics.rectangle("fill", slx, sly, slw, slh)
@@ -482,11 +482,11 @@ function BattleMenu.draw()
     
     love.graphics.setColor(1, 0.8, 0.2)
     love.graphics.setFont(App.fonts.medium)
-    love.graphics.print("战斗记录", Layout.toScreen(logX + 10, logY + 10))
+    love.graphics.print("战斗记录", Coords.toScreen(logX + 10, logY + 10))
     
     -- 绘制日志内容
     local logContentY = logY + 35
-    local _, sLineH = Layout.toScreen(0, 20)
+    local _, sLineH = Coords.toScreen(0, 20)
     
     -- 裁剪以防溢出
     love.graphics.setScissor(slx, sly + 30, slw, slh - 35)
@@ -504,7 +504,7 @@ function BattleMenu.draw()
         
         local drawY = logContentY + count * 20
         love.graphics.setFont(App.fonts.small)
-        love.graphics.print(">"..entry.text, Layout.toScreen(logX + 10, drawY))
+        love.graphics.print(">"..entry.text, Coords.toScreen(logX + 10, drawY))
         
         count = count + 1
     end
@@ -514,7 +514,7 @@ function BattleMenu.draw()
     if BattleMenu.tooltip then
         local def = BattleMenu.tooltip
         local text = (def.name or "???") .. "\n" .. (def.description or "")
-        UIGrid.drawTooltip(text)
+        Grid.drawTooltip(text)
     end
     
     -- G. 飘字
@@ -524,7 +524,7 @@ function BattleMenu.draw()
         f.life = f.life - love.timer.getDelta()
         f.oy = f.oy - love.timer.getDelta() * 40
         if f.life <= 0 then table.remove(floatTexts, i) else
-            local fsx, fsy = Layout.toScreen(f.x, f.y + f.oy)
+            local fsx, fsy = Coords.toScreen(f.x, f.y + f.oy)
             love.graphics.setColor(f.color[1], f.color[2], f.color[3], f.life)
             love.graphics.print(f.text, fsx, fsy)
         end
@@ -538,8 +538,8 @@ function BattleMenu.mousepressed(x, y, button)
     local Battle = require("battle") 
     if BattleMenu.state.turn ~= "player" or BattleMenu.state.phase ~= "idle" then return end
     
-    local vx, vy = Layout.toVirtual(x, y)
-    local panelY = Layout.virtualHeight - PANEL_H
+    local vx, vy = Coords.toVirtual(x, y)
+    local panelY = Coords.virtualHeight - PANEL_H
     
     -- 1. 指令按钮
     local cmdY = panelY + 25
@@ -554,9 +554,9 @@ function BattleMenu.mousepressed(x, y, button)
     -- 2. Tab 切换
     local tabY = panelY + 10
     if vy >= tabY and vy <= tabY + 25 then
-        if vx >= POS_GRID_X and vx <= POS_GRID_X + 60 then BattleMenu.state.activeTab="item"; UIGrid.scrollOffset=0 return end
-        if vx >= POS_GRID_X + 70 and vx <= POS_GRID_X + 130 then BattleMenu.state.activeTab="skill"; UIGrid.scrollOffset=0 return end
-        if vx >= POS_GRID_X + 140 and vx <= POS_GRID_X + 200 then BattleMenu.state.activeTab="equip"; UIGrid.scrollOffset=0 return end
+        if vx >= POS_GRID_X and vx <= POS_GRID_X + 60 then BattleMenu.state.activeTab="item"; Grid.scrollOffset=0 return end
+        if vx >= POS_GRID_X + 70 and vx <= POS_GRID_X + 130 then BattleMenu.state.activeTab="skill"; Grid.scrollOffset=0 return end
+        if vx >= POS_GRID_X + 140 and vx <= POS_GRID_X + 200 then BattleMenu.state.activeTab="equip"; Grid.scrollOffset=0 return end
     end
     
     -- 3. Grid 交互
@@ -565,10 +565,10 @@ function BattleMenu.mousepressed(x, y, button)
     elseif BattleMenu.state.activeTab == "skill" then list = BattleMenu.cachedSpells
     elseif BattleMenu.state.activeTab == "equip" then list = BattleMenu.cachedEquips end
     
-    if UIGrid.checkScrollbarPress(vx, vy, #list) then return end
-    local idx = UIGrid.getIndexAtPosition(vx, vy)
+    if Grid.checkScrollbarPress(vx, vy, #list) then return end
+    local idx = Grid.getIndexAtPosition(vx, vy)
     if idx then
-        local realIdx = math.floor(UIGrid.scrollOffset) + idx
+        local realIdx = math.floor(Grid.scrollOffset) + idx
         local target = list[realIdx]
         if target then
              if BattleMenu.state.activeTab == "item" then
@@ -618,15 +618,15 @@ function BattleMenu.mousepressed(x, y, button)
 end
 
 function BattleMenu.mousemoved(x, y)
-    local vx, vy = Layout.toVirtual(x, y)
-    if UIGrid.scrollbar.isDragging then
+    local vx, vy = Coords.toVirtual(x, y)
+    if Grid.scrollbar.isDragging then
         local list = {}
         if BattleMenu.state.activeTab == "item" then list = BattleMenu.cachedItems
         elseif BattleMenu.state.activeTab == "skill" then list = BattleMenu.cachedSpells
         elseif BattleMenu.state.activeTab == "equip" then list = BattleMenu.cachedEquips end
-        UIGrid.updateScrollbarDrag(vx, vy, #list)
+        Grid.updateScrollbarDrag(vx, vy, #list)
     else
-        UIGrid.hoveredSlotIndex = UIGrid.getIndexAtPosition(vx, vy)
+        Grid.hoveredSlotIndex = Grid.getIndexAtPosition(vx, vy)
     end
 end
 
@@ -635,7 +635,7 @@ function BattleMenu.wheelmoved(x, y)
     if BattleMenu.state.activeTab == "item" then list = BattleMenu.cachedItems
     elseif BattleMenu.state.activeTab == "skill" then list = BattleMenu.cachedSpells
     elseif BattleMenu.state.activeTab == "equip" then list = BattleMenu.cachedEquips end
-    UIGrid.scroll(-y, #list)
+    Grid.scroll(-y, #list)
 end
 
 function BattleMenu.keypressed(key)end

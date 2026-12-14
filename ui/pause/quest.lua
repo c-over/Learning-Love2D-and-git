@@ -1,15 +1,15 @@
 -- ui/pause/quest.lua
 -- 「任务列表」页（只读展示，滚动由容器处理）。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Player = require("player")
 local S = require("ui.pause.shared")
 
 local Quest = {}
 
 function Quest.draw(pm)
-    local sx, sy = Layout.toScreen(160, 60)
-    local sw, sh = Layout.toScreen(S.WIN_W - 140, S.WIN_H - 80)
+    local sx, sy = Coords.toScreen(160, 60)
+    local sw, sh = Coords.toScreen(S.WIN_W - 140, S.WIN_H - 80)
 
     love.graphics.setColor(1, 1, 1)
     love.graphics.setFont(App.fonts.large)

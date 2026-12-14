@@ -1,11 +1,11 @@
 -- ui/pause/item.lua
 -- 「物品背包」页：子标签、格子、拖拽、右键菜单、整理与丢弃。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Player = require("player")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 local Config = require("config")
 local GameUI = require("game_ui")
 local S = require("ui.pause.shared")
@@ -13,7 +13,7 @@ local S = require("ui.pause.shared")
 local Item = { gridConfig = "menu_item_bag" }
 
 function Item.init()
-    UIGrid.config(Item.gridConfig, { cols = 9, rows = 6, slotSize = 56, margin = 8, startX = 170, startY = 90 })
+    Grid.config(Item.gridConfig, { cols = 9, rows = 6, slotSize = 56, margin = 8, startX = 170, startY = 90 })
 end
 
 ------------------------------------------------------------------------
@@ -48,7 +48,7 @@ end
 -- 绘制
 ------------------------------------------------------------------------
 function Item.draw(pm)
-    UIGrid.useConfig(Item.gridConfig)
+    Grid.useConfig(Item.gridConfig)
     local currentItems = S.getCurrentList(pm)
 
     -- 子标签
@@ -56,8 +56,8 @@ function Item.draw(pm)
     local tabW, tabH = 80, 30
     for i, title in ipairs(S.itemTabs) do
         local tx = tabStartX + (i - 1) * (tabW + 10)
-        local sx, sy = Layout.toScreen(tx, tabY)
-        local sw, sh = Layout.toScreen(tabW, tabH)
+        local sx, sy = Coords.toScreen(tx, tabY)
+        local sw, sh = Coords.toScreen(tabW, tabH)
         if pm.itemSubTab == i then
             love.graphics.setColor(0.2, 0.6, 1)
         else
@@ -69,12 +69,12 @@ function Item.draw(pm)
         love.graphics.printf(title, sx, sy + 5, sw, "center")
     end
 
-    UIGrid.drawAll(S.createSlotRenderer(currentItems), currentItems, UIGrid.hoveredSlotIndex)
-    UIGrid.drawScrollbar(#currentItems)
+    Grid.drawAll(S.createSlotRenderer(currentItems), currentItems, Grid.hoveredSlotIndex)
+    Grid.drawScrollbar(#currentItems)
 
     -- 一键整理
     local btnW, btnH = 160, 40
-    local btnX, btnY = Layout.toScreen(170, 520)
+    local btnX, btnY = Coords.toScreen(170, 520)
     love.graphics.setColor(0.3, 0.5, 0.3)
     love.graphics.rectangle("fill", btnX, btnY, btnW, btnH, 5)
     love.graphics.setColor(1, 1, 1)
@@ -83,7 +83,7 @@ function Item.draw(pm)
 
     -- 一键丢弃重复装备
     local discardW, discardH = 160, 40
-    local discardX, discardY = Layout.toScreen(350, 520)
+    local discardX, discardY = Coords.toScreen(350, 520)
     love.graphics.setColor(0.7, 0.2, 0.2)
     love.graphics.rectangle("fill", discardX, discardY, discardW, discardH, 5)
     love.graphics.setColor(1, 1, 1)
@@ -95,7 +95,7 @@ end
 -- 交互
 ------------------------------------------------------------------------
 local function tipPosition()
-    return Layout.virtualWidth / 2 - 50, 60
+    return Coords.virtualWidth / 2 - 50, 60
 end
 
 -- 右键菜单：使用 / 装备 / 丢弃（含 Shift 批量）
@@ -109,7 +109,7 @@ local function openActionMenu(vx, vy, idx, item, isShift)
         local addCount = isShift and 100 or 1
         table.insert(options, { text = "Debug: 加" .. addCount, action = function()
             Inventory:addItem(item.id, addCount, def.category)
-            UIGrid.hideActionMenu()
+            Grid.hideActionMenu()
         end })
     end
 
@@ -143,7 +143,7 @@ local function openActionMenu(vx, vy, idx, item, isShift)
                     GameUI.addFloatText(lastMsg, vx, vy, { 1, 0, 0 })
                 end
             end
-            UIGrid.hideActionMenu()
+            Grid.hideActionMenu()
         end })
     end
 
@@ -151,7 +151,7 @@ local function openActionMenu(vx, vy, idx, item, isShift)
         local txt = item.equipSlot and "卸下" or "装备"
         table.insert(options, { text = txt, action = function()
             if item.equipSlot then Player.unequipItem(item) else Player.equipItem(item) end
-            UIGrid.hideActionMenu()
+            Grid.hideActionMenu()
         end })
     end
 
@@ -162,11 +162,11 @@ local function openActionMenu(vx, vy, idx, item, isShift)
             if GameUI.addFloatText then
                 GameUI.addFloatText("丢弃 x" .. count, vx, vy, { 1, 0.5, 0.5 })
             end
-            UIGrid.hideActionMenu()
+            Grid.hideActionMenu()
         end })
     end
 
-    UIGrid.showActionMenu(idx, options)
+    Grid.showActionMenu(idx, options)
 end
 
 function Item.click(pm, vx, vy, button, isShift)
@@ -177,8 +177,8 @@ function Item.click(pm, vx, vy, button, isShift)
         if vx >= tx and vx <= tx + 80 and vy >= tabY and vy <= tabY + 30 then
             App.audio.playButton()
             pm.itemSubTab = i
-            UIGrid.scrollOffset = 0
-            UIGrid.hideActionMenu()
+            Grid.scrollOffset = 0
+            Grid.hideActionMenu()
             return true
         end
     end
@@ -215,13 +215,13 @@ function Item.click(pm, vx, vy, button, isShift)
     local cat = S.itemCategories[pm.itemSubTab]
     local currentItems = (cat == nil) and Config.data.inventory or Inventory.getItemsByCategory(cat)
 
-    if UIGrid.checkScrollbarPress(vx, vy, #currentItems) then return true end
-    if UIGrid.clickActionMenu(vx, vy) then return true end
+    if Grid.checkScrollbarPress(vx, vy, #currentItems) then return true end
+    if Grid.clickActionMenu(vx, vy) then return true end
 
-    local idx = UIGrid.getIndexAtPosition(vx, vy)
+    local idx = Grid.getIndexAtPosition(vx, vy)
     if not idx then return false end
 
-    local realIdx = math.floor(UIGrid.scrollOffset) + idx
+    local realIdx = math.floor(Grid.scrollOffset) + idx
     local item = currentItems[realIdx]
     if not item then return false end
 
@@ -241,7 +241,7 @@ function Item.click(pm, vx, vy, button, isShift)
     end
 
     if button == 1 then
-        UIGrid.startDrag(idx, item, currentItems)
+        Grid.startDrag(idx, item, currentItems)
         pm.isDragging = true
     elseif button == 2 then
         openActionMenu(vx, vy, idx, item, isShift)

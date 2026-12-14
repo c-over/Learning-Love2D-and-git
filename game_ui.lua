@@ -2,7 +2,7 @@ local App = require("core.app")
 local GameUI = {}
 local Map = require("map")
 local Player = require("player")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Config = require("config")
 local CreativeManager = require("CreativeManager")
 local ItemManager = require("ItemManager")
@@ -139,7 +139,7 @@ function GameUI.drawFloatTexts()
         else
             -- 菜单模式：传入的就是屏幕虚拟坐标 (800x600 基于 Layout)
             -- 直接转屏幕坐标
-            sx, sy = Layout.toScreen(f.x, f.y + f.oy)
+            sx, sy = Coords.toScreen(f.x, f.y + f.oy)
         end
         
         -- 阴影
@@ -155,16 +155,16 @@ end
 -- === 绘制状态栏 ===
 local function drawStatusBar()
     -- 1. 基础布局参数
-    local vX = Layout.virtualWidth - statusBarW - statusMargin
+    local vX = Coords.virtualWidth - statusBarW - statusMargin
     local vY = statusMargin
     -- 容器高度：3个条(26) + 2个间距(8) + 内边距(10)
     local containerH = statusBarH * 3 + 8 * 2 + 10 
     
-    local sX, sY = Layout.toScreen(vX, vY)
-    local sW, sH = Layout.toScreen(statusBarW, statusBarH)
-    local sContainerH = select(2, Layout.toScreen(0, containerH))
-    local _, sGap = Layout.toScreen(0, 8) 
-    local _, sPad = Layout.toScreen(0, 5)
+    local sX, sY = Coords.toScreen(vX, vY)
+    local sW, sH = Coords.toScreen(statusBarW, statusBarH)
+    local sContainerH = select(2, Coords.toScreen(0, containerH))
+    local _, sGap = Coords.toScreen(0, 8) 
+    local _, sPad = Coords.toScreen(0, 5)
 
     -- 2. 绘制主状态栏背景
     love.graphics.setColor(0, 0, 0, 0.4)
@@ -225,8 +225,8 @@ local function drawStatusBar()
             if buff.timer > 0 then
                 local currentY = buffStartY + count * (buffH + buffGap)
                 
-                local bsx, bsy = Layout.toScreen(Layout.virtualWidth - statusBarW - statusMargin, currentY)
-                local bsw, bsh = Layout.toScreen(statusBarW, buffH)
+                local bsx, bsy = Coords.toScreen(Coords.virtualWidth - statusBarW - statusMargin, currentY)
+                local bsw, bsh = Coords.toScreen(statusBarW, buffH)
                 
                 -- A. 背景
                 love.graphics.setColor(0, 0, 0, 0.6)
@@ -309,24 +309,24 @@ local function drawQuestGuide()
     local dist = math.sqrt(dx*dx + dy*dy)
     
     -- 距离判断
-    if dist < Layout.virtualWidth / 2 then return end
+    if dist < Coords.virtualWidth / 2 then return end
     
     -- === [核心修复] 计算屏幕中心 ===
     
     -- 1. 获取虚拟分辨率的中心 (400, 300)
-    local vCx = Layout.virtualWidth / 2
-    local vCy = Layout.virtualHeight / 2
+    local vCx = Coords.virtualWidth / 2
+    local vCy = Coords.virtualHeight / 2
     
     -- 2. 计算角度
     local angle = math.atan2(dy, dx)
     
     -- 3. 计算箭头在虚拟坐标系下的位置 (半径设为虚拟高度的 40%)
-    local vRadius = math.min(Layout.virtualWidth, Layout.virtualHeight) * 0.4
+    local vRadius = math.min(Coords.virtualWidth, Coords.virtualHeight) * 0.4
     local vArrowX = vCx + math.cos(angle) * vRadius
     local vArrowY = vCy + math.sin(angle) * vRadius
     
     -- 4. [关键] 将虚拟位置转换为屏幕实际位置进行绘制
-    local sArrowX, sArrowY = Layout.toScreen(vArrowX, vArrowY)
+    local sArrowX, sArrowY = Coords.toScreen(vArrowX, vArrowY)
     
     -- === 绘制 ===
     local font = App.fonts.medium or love.graphics.getFont()
@@ -352,13 +352,13 @@ end
 function GameUI.draw()
     drawStatusBar()
     drawQuestGuide()
-    local w = Layout.virtualWidth
-    local h = Layout.virtualHeight
+    local w = Coords.virtualWidth
+    local h = Coords.virtualHeight
     local totalW = HOTBAR_SLOTS * (SLOT_SIZE + SLOT_MARGIN)
     local startX = (w - totalW) / 2
     local startY = h - SLOT_SIZE - 10
     local mx, my = love.mouse.getPosition()
-    local vx, vy = Layout.toVirtual(mx, my)
+    local vx, vy = Coords.toVirtual(mx, my)
     GameUI.isHovering = false 
     
     local hotbarItems = getHotbarItems()
@@ -366,8 +366,8 @@ function GameUI.draw()
     for i = 1, HOTBAR_SLOTS do
         local x = startX + (i-1) * (SLOT_SIZE + SLOT_MARGIN)
         local y = startY
-        local sx, sy = Layout.toScreen(x, y)
-        local ss, _ = Layout.toScreen(SLOT_SIZE, 0)
+        local sx, sy = Coords.toScreen(x, y)
+        local ss, _ = Coords.toScreen(SLOT_SIZE, 0)
         local hovered = (vx >= x and vx <= x + SLOT_SIZE and vy >= y and vy <= y + SLOT_SIZE)
         if hovered then GameUI.isHovering = true end
         
@@ -424,8 +424,8 @@ function GameUI.draw()
     local handX = startX - 120
     local function drawHand(slotKey, label, offsetX)
         local hx = handX + offsetX
-        local shx, shy = Layout.toScreen(hx, startY)
-        local shs = select(2, Layout.toScreen(0, 50))
+        local shx, shy = Coords.toScreen(hx, startY)
+        local shs = select(2, Coords.toScreen(0, 50))
         love.graphics.setColor(0, 0, 0, 0.5)
         love.graphics.rectangle("fill", shx, shy, shs, shs, 4)
         love.graphics.setColor(1, 0.8, 0.2, 0.5)
@@ -452,9 +452,9 @@ end
 
 -- === 输入处理 ===
 function GameUI.mousepressed(x, y, button)
-    local vx, vy = Layout.toVirtual(x, y)
-    local w = Layout.virtualWidth
-    local h = Layout.virtualHeight
+    local vx, vy = Coords.toVirtual(x, y)
+    local w = Coords.virtualWidth
+    local h = Coords.virtualHeight
     
     local totalW = HOTBAR_SLOTS * (SLOT_SIZE + SLOT_MARGIN)
     local startX = (w - totalW) / 2

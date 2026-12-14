@@ -1,0 +1,138 @@
+-- dev/shots.lua
+-- 截图工具：`love . --shots` 依次切到各场景、等转场结束后存 PNG。
+-- 图片落在存档目录的 shots/ 下（%APPDATA%\LOVE\firstgame2\shots\）。
+-- 用途：重构 UI 后逐屏肉眼核对，弥补冒烟测试「只验证不崩、不验证坐标」的缺口。
+local App = require("core.app")
+
+local Shots = {}
+
+Shots.active = false
+Shots.queue = {}
+Shots.index = 0
+Shots.framesLeft = 0
+Shots.shotPending = false
+
+local function gotoEntry(entry)
+    if entry.setup then
+        local ok, err = pcall(entry.setup)
+        if not ok then print("[SHOT] setup 失败 " .. entry.file .. ": " .. tostring(err)) end
+    end
+    if App.scene ~= entry.scene then App.switchTo(entry.scene) end
+    Shots.framesLeft = entry.frames or 45   -- 默认 45 帧 ≈ 0.75s，足够走完淡入
+    Shots.shotPending = false
+end
+
+function Shots.next()
+    Shots.index = Shots.index + 1
+    local entry = Shots.queue[Shots.index]
+    if not entry then
+        print("==== SHOTS END ====")
+        io.stdout:flush()
+        Shots.active = false
+        love.event.quit(0)
+        return
+    end
+    gotoEntry(entry)
+end
+
+function Shots.start()
+    love.filesystem.createDirectory("shots")
+    Shots.active = true
+    Shots.index = 0
+
+    local PauseMenu = require("PauseMenu")
+    local Merchant = require("merchant")
+    local Battle = require("battle")
+
+    Shots.queue = {
+        { scene = "title", file = "01_title.png" },
+        {
+            scene = "game", file = "02_game_hud.png",
+            setup = function() require("title").buttons[1].onClick() end,
+        },
+        {
+            scene = "menu", file = "03_menu_equip.png",
+            setup = function() PauseMenu.activeTab = "equip" end,
+        },
+        {
+            scene = "menu", file = "04_menu_item.png",
+            setup = function() PauseMenu.activeTab = "item" end,
+        },
+        {
+            scene = "menu", file = "05_menu_craft.png",
+            setup = function() PauseMenu.activeTab = "craft" end,
+        },
+        {
+            scene = "menu", file = "06_menu_skill.png",
+            setup = function() PauseMenu.activeTab = "skill" end,
+        },
+        {
+            scene = "menu", file = "07_menu_quest.png",
+            setup = function() PauseMenu.activeTab = "quest" end,
+        },
+        {
+            scene = "menu", file = "08_menu_system.png",
+            setup = function() PauseMenu.activeTab = "system" end,
+        },
+        {
+            scene = "shop", file = "09_shop.png",
+            setup = function() require("shop_ui").open(Merchant.list[1]) end,
+        },
+        {
+            scene = "shop", file = "09b_shop_buy.png",
+            setup = function()
+                local ShopUI = require("shop_ui")
+                ShopUI.open(Merchant.list[1])
+                ShopUI.activeTab = 2
+            end,
+        },
+        {
+            scene = "shop", file = "09c_shop_sell.png",
+            setup = function()
+                local ShopUI = require("shop_ui")
+                ShopUI.open(Merchant.list[1])
+                ShopUI.activeTab = 3
+            end,
+        },
+        {
+            scene = "battle", file = "10_battle.png",
+            setup = function()
+                Battle.enterBattle(1, {
+                    name = "史莱姆", hp = 20, maxHp = 20, attack = 3, defense = 1,
+                    escapeChance = 0.5, isBoss = false,
+                })
+            end,
+        },
+        { scene = "settings", file = "11_settings.png" },
+    }
+
+    print("==== SHOTS START ====")
+    Shots.next()
+end
+
+-- 每帧（love.draw 内）调用：等帧数跑满后再请求截图
+function Shots.onDraw()
+    if not Shots.active or Shots.shotPending then return end
+    if Shots.framesLeft > 0 then
+        Shots.framesLeft = Shots.framesLeft - 1
+        return
+    end
+
+    local entry = Shots.queue[Shots.index]
+    if not entry then return end
+
+    love.graphics.captureScreenshot(function(imageData)
+        imageData:encode("png", "shots/" .. entry.file)
+        print("[SHOT] " .. entry.file)
+    end)
+    Shots.shotPending = true
+end
+
+-- 每帧（love.update 内）调用：截图请求已发出，推进到下一屏
+function Shots.onUpdate()
+    if not Shots.active or not Shots.shotPending then return end
+    Shots.shotPending = false
+    Shots.next()
+end
+
+return Shots

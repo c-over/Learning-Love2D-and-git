@@ -3,7 +3,7 @@ local MonsterAI = {}
 local BattleMenu = require("BattleMenu") 
 local Player = require("player")
 local EffectManager = require("EffectManager")
-local Layout = require("layout") 
+local Coords = require("ui.coords") 
 
 -- AI 行为库
 local Behaviors = {}
@@ -103,7 +103,7 @@ function MonsterAI.executeTurn(enemy)
     local action = aiFunc(enemy)
     
     -- 3. 执行
-    local w, h = Layout.virtualWidth, Layout.virtualHeight
+    local w, h = Coords.virtualWidth, Coords.virtualHeight
     if action.type == "debuff" then
         -- 既造成伤害，又施加 Buff
         local baseDmg = enemy.attack or (enemy.level * 8)
@@ -122,7 +122,7 @@ function MonsterAI.executeTurn(enemy)
         BattleMenu.addFloatText("中毒", "player", {0.6, 0, 0.8})
         
         -- 特效
-        local h = Layout.virtualHeight
+        local h = Coords.virtualHeight
         EffectManager.spawn(action.effect, 100, h-150, action.color, 2)
 
     elseif action.type == "heal" then

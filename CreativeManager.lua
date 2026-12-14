@@ -1,6 +1,6 @@
 local CreativeManager = {}
 local Map = require("map")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 
 -- === 状态 ===
 CreativeManager.selectedTile = "grass" -- 当前画笔

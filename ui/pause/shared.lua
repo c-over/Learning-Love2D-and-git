@@ -2,17 +2,17 @@
 -- 暂停菜单各面板共用的状态常量与绘制/查询helper。
 -- 约定：所有需要菜单状态的函数都接收 pm（PauseMenu 状态表）作为第一个参数。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 local Config = require("config")
 
 local S = {}
 
 S.SIDEBAR_W = 120
-S.WIN_W = Layout.virtualWidth - 40
-S.WIN_H = Layout.virtualHeight - 40
+S.WIN_W = Coords.virtualWidth - 40
+S.WIN_H = Coords.virtualHeight - 40
 S.PANEL_BG = { 0.15, 0.15, 0.18, 0.95 }
 
 S.navButtons = {
@@ -40,8 +40,8 @@ end
 
 function S.getSkillLayout()
     local listX, listY = 160, 60
-    local listW = Layout.virtualWidth - listX - 20
-    local listH = Layout.virtualHeight - 100
+    local listW = Coords.virtualWidth - listX - 20
+    local listH = Coords.virtualHeight - 100
     return {
         x = listX, y = listY, w = listW, h = listH,
         itemH = 70, gap = 10, headerH = 50,
@@ -162,27 +162,27 @@ end
 -- 菜单底板 + 左侧导航栏
 function S.drawPanelBase(pm)
     love.graphics.setColor(0, 0, 0, 0.5)
-    love.graphics.rectangle("fill", 0, 0, Layout.virtualWidth, Layout.virtualHeight)
+    love.graphics.rectangle("fill", 0, 0, Coords.virtualWidth, Coords.virtualHeight)
 
-    local sx, sy = Layout.toScreen(20, 20)
-    local sw, sh = Layout.toScreen(S.WIN_W, S.WIN_H)
+    local sx, sy = Coords.toScreen(20, 20)
+    local sw, sh = Coords.toScreen(S.WIN_W, S.WIN_H)
     love.graphics.setColor(S.PANEL_BG)
     love.graphics.rectangle("fill", sx, sy, sw, sh, 10)
     love.graphics.setColor(0.5, 0.5, 0.5)
     love.graphics.setLineWidth(2)
     love.graphics.rectangle("line", sx, sy, sw, sh, 10)
 
-    local lineX = Layout.toScreen(S.SIDEBAR_W + 20, 0)
+    local lineX = Coords.toScreen(S.SIDEBAR_W + 20, 0)
     love.graphics.line(lineX, sy, lineX, sy + sh)
 
     love.graphics.setFont(App.fonts.normal)
     local mx, my = love.mouse.getPosition()
-    local vx, vy = Layout.toVirtual(mx, my)
+    local vx, vy = Coords.toVirtual(mx, my)
     for i, btn in ipairs(S.navButtons) do
         local bx, by = 30, 40 + (i - 1) * 60
         local bw, bh = S.SIDEBAR_W - 20, 40
-        local sbx, sby = Layout.toScreen(bx, by)
-        local sbw, sbh = Layout.toScreen(bw, bh)
+        local sbx, sby = Coords.toScreen(bx, by)
+        local sbw, sbh = Coords.toScreen(bw, bh)
 
         if pm.activeTab == btn.key then
             love.graphics.setColor(0.2, 0.6, 1, 0.8)
@@ -202,10 +202,10 @@ function S.drawTooltip(pm)
     if pm.activeTab ~= "equip" and pm.activeTab ~= "item" and pm.activeTab ~= "craft" then
         return
     end
-    if not UIGrid.hoveredSlotIndex or UIGrid.actionMenu or UIGrid.dragItem then return end
+    if not Grid.hoveredSlotIndex or Grid.actionMenu or Grid.dragItem then return end
 
     local items = S.getCurrentList(pm)
-    local idx = math.floor(UIGrid.scrollOffset) + UIGrid.hoveredSlotIndex
+    local idx = math.floor(Grid.scrollOffset) + Grid.hoveredSlotIndex
     local item = items[idx]
     if not item then return end
 
@@ -224,7 +224,7 @@ function S.drawTooltip(pm)
     elseif pm.activeTab == "equip" and item.equipSlot then
         text = text .. "\n\n[左键: 卸下]"
     end
-    UIGrid.setTooltip(text)
+    Grid.setTooltip(text)
 end
 
 return S

@@ -1,8 +1,8 @@
 local App = require("core.app")
 local AssetViewer = {}
 local Map = require("map")
-local Layout = require("layout")
-local UIGrid = require("UIGrid")
+local Coords = require("ui.coords")
+local Grid = require("ui.grid")
 local ItemManager = require("ItemManager")
 local EffectManager = require("EffectManager") -- [新增] 引用特效管理器
 
@@ -50,11 +50,11 @@ function AssetViewer.load()
     
     -- 2. 加载 Items
     ItemState.ids = ItemManager.getAllIds()
-    local winW = Layout.virtualWidth
+    local winW = Coords.virtualWidth
     local gridW = winW - AssetViewer.sidebarWidth - 40
     local startX = AssetViewer.sidebarWidth + 20
     local cols = math.floor(gridW / (64 + 10))
-    UIGrid.config("asset_items", {cols=cols, rows=6, slotSize=64, margin=8, startX=startX, startY=60})
+    Grid.config("asset_items", {cols=cols, rows=6, slotSize=64, margin=8, startX=startX, startY=60})
 
     -- 3. 加载 Icons
     if love.filesystem.getInfo("assets/icon.png") then
@@ -281,7 +281,7 @@ end
 function AssetViewer.drawEffects()
     local startX = AssetViewer.sidebarWidth + 20
     local startY = 60
-    local winW = Layout.virtualWidth - AssetViewer.sidebarWidth - 40
+    local winW = Coords.virtualWidth - AssetViewer.sidebarWidth - 40
     
     love.graphics.setColor(1, 0.8, 0.2)
     love.graphics.setFont(App.fonts.large)
@@ -289,7 +289,7 @@ function AssetViewer.drawEffects()
     
     -- A. 左侧列表
     local listW = 200
-    local listH = Layout.virtualHeight - 100
+    local listH = Coords.virtualHeight - 100
     
     love.graphics.setColor(0.1, 0.1, 0.1, 0.5)
     love.graphics.rectangle("fill", startX, startY, listW, listH)
@@ -433,8 +433,8 @@ function AssetViewer.drawIconSheet()
 end
 
 function AssetViewer.drawItems()
-    UIGrid.useConfig("asset_items")
-    UIGrid.drawAll(function(idx, x, y, w, h, state)
+    Grid.useConfig("asset_items")
+    Grid.drawAll(function(idx, x, y, w, h, state)
         local id = ItemState.ids[idx]
         if not id then return end
         
@@ -456,16 +456,16 @@ function AssetViewer.drawItems()
         end
         love.graphics.setColor(1, 1, 1, 0.5)
         love.graphics.print(id, x+2, y+2)
-    end, ItemState.ids, UIGrid.hoveredSlotIndex)
+    end, ItemState.ids, Grid.hoveredSlotIndex)
     
-    UIGrid.drawScrollbar(#ItemState.ids)
+    Grid.drawScrollbar(#ItemState.ids)
     
-    if UIGrid.hoveredSlotIndex then
-        local idx = math.floor(UIGrid.scrollOffset) + UIGrid.hoveredSlotIndex
+    if Grid.hoveredSlotIndex then
+        local idx = math.floor(Grid.scrollOffset) + Grid.hoveredSlotIndex
         local id = ItemState.ids[idx]
         if id then
             local def = ItemManager.get(id)
-            UIGrid.drawTooltip(string.format("ID: %d\nName: %s", id, def.name))
+            Grid.drawTooltip(string.format("ID: %d\nName: %s", id, def.name))
         end
     end
 end
@@ -573,7 +573,7 @@ function AssetViewer.mousepressed(x, y, button)
             local by = 60 + (i-1) * (btnH + 10)
             if y >= by and y <= by + btnH then
                 AssetViewer.currentMode = mode.key
-                UIGrid.scrollOffset = 0
+                Grid.scrollOffset = 0
                 return
             end
         end
@@ -582,11 +582,11 @@ function AssetViewer.mousepressed(x, y, button)
     -- 1. 特效预览点击
     if AssetViewer.currentMode == "items" then
         if button == 1 then
-            local vx, vy = Layout.toVirtual(x, y)
-            if UIGrid.checkScrollbarPress(vx, vy, #ItemState.ids) then return end
-            local idx = UIGrid.getIndexAtPosition(vx, vy)
+            local vx, vy = Coords.toVirtual(x, y)
+            if Grid.checkScrollbarPress(vx, vy, #ItemState.ids) then return end
+            local idx = Grid.getIndexAtPosition(vx, vy)
             if idx then
-                local realIdx = math.floor(UIGrid.scrollOffset) + idx
+                local realIdx = math.floor(Grid.scrollOffset) + idx
                 local id = ItemState.ids[realIdx]
                 if id then
                     love.system.setClipboardText(tostring(id))
@@ -598,7 +598,7 @@ function AssetViewer.mousepressed(x, y, button)
     elseif AssetViewer.currentMode == "effects" then
         -- 1. 列表点击
         local listW = 200
-        local listH = Layout.virtualHeight - 100
+        local listH = Coords.virtualHeight - 100
         local startX = AssetViewer.sidebarWidth + 20
         local startY = 60
         local itemH = 35
@@ -663,11 +663,11 @@ function AssetViewer.mousepressed(x, y, button)
     -- 3. 物品点击 (Items)
     elseif AssetViewer.currentMode == "items" then
         if button == 1 then
-            local vx, vy = Layout.toVirtual(x, y)
-            if UIGrid.checkScrollbarPress(vx, vy, #ItemState.ids) then return end
-            local idx = UIGrid.getIndexAtPosition(vx, vy)
+            local vx, vy = Coords.toVirtual(x, y)
+            if Grid.checkScrollbarPress(vx, vy, #ItemState.ids) then return end
+            local idx = Grid.getIndexAtPosition(vx, vy)
             if idx then
-                local realIdx = math.floor(UIGrid.scrollOffset) + idx
+                local realIdx = math.floor(Grid.scrollOffset) + idx
                 local id = ItemState.ids[realIdx]
                 if id then
                     love.system.setClipboardText(tostring(id))
@@ -680,8 +680,8 @@ end
 
 function AssetViewer.wheelmoved(x, y)
     if AssetViewer.currentMode == "items" then
-        UIGrid.useConfig("asset_items")
-        UIGrid.scroll(-y, #ItemState.ids)
+        Grid.useConfig("asset_items")
+        Grid.scroll(-y, #ItemState.ids)
     elseif AssetViewer.currentMode == "tiles" then
         local ts = TileState
         if y > 0 then ts.scale = math.min(10, ts.scale + 1)
@@ -698,11 +698,11 @@ end
 
 function AssetViewer.mousemoved(x, y, dx, dy)
     if AssetViewer.currentMode == "items" then
-        UIGrid.useConfig("asset_items")
-        if UIGrid.scrollbar.isDragging then
-            UIGrid.updateScrollbarDrag(Layout.toVirtual(x, y), #ItemState.ids)
+        Grid.useConfig("asset_items")
+        if Grid.scrollbar.isDragging then
+            Grid.updateScrollbarDrag(Coords.toVirtual(x, y), #ItemState.ids)
         else
-            UIGrid.hoveredSlotIndex = UIGrid.getIndexAtPosition(Layout.toVirtual(x, y))
+            Grid.hoveredSlotIndex = Grid.getIndexAtPosition(Coords.toVirtual(x, y))
         end
     elseif AssetViewer.currentMode == "effects" and love.mouse.isDown(1) then
         local function updateSlider(prop, rect)
@@ -719,7 +719,7 @@ end
 
 function AssetViewer.mousereleased(x, y, button)
     if AssetViewer.currentMode == "items" then
-        UIGrid.releaseScrollbar()
+        Grid.releaseScrollbar()
     end
 end
 -- 返回逻辑

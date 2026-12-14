@@ -1,7 +1,8 @@
 -- ui/pause/skill.lua
 -- 「魔法技能」页：技能列表 + 菜单内可用技能。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Player = require("player")
 local MagicManager = require("MagicManager")
 local GameUI = require("game_ui")
@@ -13,25 +14,25 @@ function Skill.draw(pm)
     local spells = MagicManager.getPlayerSpells()
     local L = S.getSkillLayout()
 
-    local sx, sy = Layout.toScreen(L.x, L.y)
-    local sw, sh = Layout.toScreen(L.w, L.h)
+    local sx, sy = Coords.toScreen(L.x, L.y)
+    local sw, sh = Coords.toScreen(L.w, L.h)
 
     love.graphics.setColor(1, 1, 1)
     love.graphics.setFont(App.fonts.large)
     love.graphics.print("魔法技能 (Lv." .. Player.data.level .. ")", sx, sy)
 
-    local _, sHeaderH = Layout.toScreen(0, L.headerH - 10)
+    local _, sHeaderH = Coords.toScreen(0, L.headerH - 10)
     love.graphics.setScissor(sx, sy + sHeaderH, sw, sh - sHeaderH)
 
     local startY = L.y + L.headerH - pm.skillScroll
     for i, spell in ipairs(spells) do
         local dy = startY + (i - 1) * (L.itemH + L.gap)
         if dy + L.itemH > L.y and dy < L.y + L.h then
-            Layout.drawDebugBox(L.x, dy, L.w, L.itemH)
+            Widgets.drawDebugBox(L.x, dy, L.w, L.itemH)
 
             local mx, my = love.mouse.getPosition()
-            local dsx, dsy = Layout.toScreen(L.x, dy)
-            local dsw, dsh = Layout.toScreen(L.w, L.itemH)
+            local dsx, dsy = Coords.toScreen(L.x, dy)
+            local dsw, dsh = Coords.toScreen(L.w, L.itemH)
             local isHover = (mx >= dsx and mx <= dsx + dsw and my >= dsy and my <= dsy + dsh)
 
             if isHover then love.graphics.setColor(1, 1, 1, 0.15) else love.graphics.setColor(0, 0, 0, 0.3) end
@@ -41,7 +42,7 @@ function Skill.draw(pm)
 
             love.graphics.setColor(1, 1, 1, 1)
             local img, quad = MagicManager.getIcon(spell.id)
-            local iconSize = select(2, Layout.toScreen(0, 48))
+            local iconSize = select(2, Coords.toScreen(0, 48))
             if img then
                 local s = iconSize / (quad and select(3, quad:getViewport()) or img:getWidth())
                 if quad then love.graphics.draw(img, quad, dsx + 10, dsy + 10, 0, s, s)

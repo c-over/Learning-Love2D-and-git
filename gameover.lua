@@ -1,6 +1,7 @@
 local App = require("core.app")
 -- gameover.lua
-local Layout = require("layout")
+local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Config = require("config")
 local Player = require("player")
 
@@ -9,8 +10,8 @@ GameOver.buttons = {}
 
 function GameOver.load()
     local btnW, btnH = 200, 50
-    local startX = (Layout.virtualWidth - btnW) / 2
-    local startY = Layout.virtualHeight - 150
+    local startX = (Coords.virtualWidth - btnW) / 2
+    local startY = Coords.virtualHeight - 150
 
     GameOver.buttons = {
         {
@@ -40,8 +41,8 @@ function GameOver.draw()
     love.graphics.rectangle("fill", 0, 0, w, h)
     
     -- 2. 大标题 "YOU DIED"
-    local vCx, vCy = Layout.virtualWidth / 2, Layout.virtualHeight / 3
-    local sCx, sCy = Layout.toScreen(vCx, vCy)
+    local vCx, vCy = Coords.virtualWidth / 2, Coords.virtualHeight / 3
+    local sCx, sCy = Coords.toScreen(vCx, vCy)
     
     love.graphics.setFont(App.fonts.title)
     love.graphics.setColor(0.8, 0, 0)
@@ -59,10 +60,10 @@ function GameOver.draw()
     love.graphics.printf("由于世界线的变动，怪物变强了，物价也上涨了...", 0, sCy + 100, w, "center")
 
     -- 5. 按钮
-    local hovered = Layout.mousemoved(love.mouse.getX(), love.mouse.getY(), GameOver.buttons)
+    local hovered = Widgets.mousemoved(love.mouse.getX(), love.mouse.getY(), GameOver.buttons)
     for i, btn in ipairs(GameOver.buttons) do
-        local bx, by = Layout.toScreen(btn.x, btn.y)
-        local bw, bh = Layout.toScreen(btn.w, btn.h)
+        local bx, by = Coords.toScreen(btn.x, btn.y)
+        local bw, bh = Coords.toScreen(btn.w, btn.h)
         
         if i == hovered then
             love.graphics.setColor(0.8, 0.2, 0.2)
@@ -81,7 +82,7 @@ function GameOver.draw()
 end
 
 function GameOver.mousepressed(x, y, button)
-    Layout.mousepressed(x, y, button, GameOver.buttons)
+    Widgets.mousepressed(x, y, button, GameOver.buttons)
 end
 
 return GameOver

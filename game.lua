@@ -7,7 +7,7 @@ Game.justRespawned = false
 
 local Map = require("map")
 local Core = require("core")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local GameUI = require("game_ui") 
 local Debug = require("debug_utils")
 local Player = require("player")

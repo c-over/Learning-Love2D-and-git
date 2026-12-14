@@ -1,6 +1,7 @@
 local App = require("core.app")
 -- settings.lua
-local Layout = require("layout")
+local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Config = require("config")
 local Settings = {}
 
@@ -34,7 +35,7 @@ function Settings.init(music)
 
     -- 定义按钮 (虚拟坐标)
     local btnW, btnH = 200, 45
-    local startX = (Layout.virtualWidth - btnW) / 2
+    local startX = (Coords.virtualWidth - btnW) / 2
     local startY = 240
     local gap = 60
 
@@ -86,8 +87,8 @@ function Settings.draw()
     love.graphics.rectangle("fill", 0, 0, w, h)
     
     -- 2. 绘制标题
-    local vTitleX, vTitleY = Layout.virtualWidth / 2, 100
-    local sTitleX, sTitleY = Layout.toScreen(vTitleX, vTitleY)
+    local vTitleX, vTitleY = Coords.virtualWidth / 2, 100
+    local sTitleX, sTitleY = Coords.toScreen(vTitleX, vTitleY)
     
     love.graphics.setFont(App.fonts.title)
     love.graphics.setColor(COLORS.title)
@@ -95,7 +96,7 @@ function Settings.draw()
     
     -- 3. 绘制信息文本 (音量和当前语言)
     local vInfoY = 180
-    local _, sInfoY = Layout.toScreen(0, vInfoY)
+    local _, sInfoY = Coords.toScreen(0, vInfoY)
     
     love.graphics.setFont(App.fonts.medium)
     love.graphics.setColor(1, 1, 1)
@@ -106,7 +107,7 @@ function Settings.draw()
     
     -- 语言显示
     local langName = (language == "zh") and "中文" or "English"
-    local _, sLangY = Layout.toScreen(0, 315) -- 在切换按钮上方一点
+    local _, sLangY = Coords.toScreen(0, 315) -- 在切换按钮上方一点
     -- 这里的 Y 坐标根据按钮布局微调
     
     -- 4. 绘制按钮
@@ -114,8 +115,8 @@ function Settings.draw()
     love.graphics.setFont(fontBtn)
     
     for i, btn in ipairs(buttons) do
-        local bx, by = Layout.toScreen(btn.x, btn.y)
-        local bw, bh = Layout.toScreen(btn.w, btn.h)
+        local bx, by = Coords.toScreen(btn.x, btn.y)
+        local bw, bh = Coords.toScreen(btn.w, btn.h)
         
         -- 悬停效果
         if i == selectedIndex then
@@ -136,18 +137,18 @@ function Settings.draw()
     end
     
     -- 显示当前语言状态
-    local _, sLangTextY = Layout.toScreen(0, 300 + 45 + 10) -- 按钮下方
+    local _, sLangTextY = Coords.toScreen(0, 300 + 45 + 10) -- 按钮下方
     love.graphics.setColor(0.7, 0.7, 0.7)
     love.graphics.printf("Current: " .. langName, 0, sLangTextY, w, "center")
 end
 
 function Settings.mousemoved(x, y)
-    selectedIndex = Layout.mousemoved(x, y, buttons)
+    selectedIndex = Widgets.mousemoved(x, y, buttons)
 end
 
 function Settings.mousepressed(x, y, button)
-    -- Layout.mousepressed 会执行 onClick 并返回其返回值
-    return Layout.mousepressed(x, y, button, buttons)
+    -- Widgets.mousepressed 会执行 onClick 并返回其返回值
+    return Widgets.mousepressed(x, y, button, buttons)
 end
 
 function Settings.keypressed(key)

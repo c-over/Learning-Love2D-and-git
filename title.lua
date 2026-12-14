@@ -1,6 +1,7 @@
 local App = require("core.app")
 -- title.lua
-local Layout = require("layout")
+local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Settings = require("settings")
 local Title = {}
 
@@ -23,7 +24,7 @@ local function refreshButtonList()
     Title.buttons = {}
     
     local btnW, btnH = 220, 50
-    local startX = (Layout.virtualWidth - btnW) / 2
+    local startX = (Coords.virtualWidth - btnW) / 2
     local startY = 300 -- 标题下移
     local gap = 65
 
@@ -104,8 +105,8 @@ function Title.draw()
     
     if App.scene == "title" then
         -- 2. 绘制大标题
-        local vTitleX, vTitleY = Layout.virtualWidth / 2, 150
-        local sTitleX, sTitleY = Layout.toScreen(vTitleX, vTitleY)
+        local vTitleX, vTitleY = Coords.virtualWidth / 2, 150
+        local sTitleX, sTitleY = Coords.toScreen(vTitleX, vTitleY)
         
         love.graphics.setFont(App.fonts.title)
         local titleText = "无限2D世界 Demo"
@@ -123,8 +124,8 @@ function Title.draw()
         local fontH = App.fonts.medium:getHeight()
 
         for i, btn in ipairs(Title.buttons) do
-            local bx, by = Layout.toScreen(btn.x, btn.y)
-            local bw, bh = Layout.toScreen(btn.w, btn.h)
+            local bx, by = Coords.toScreen(btn.x, btn.y)
+            local bw, bh = Coords.toScreen(btn.w, btn.h)
             
             if i == selectedIndex then
                 love.graphics.setColor(COLORS.btn_hov)
@@ -168,12 +169,12 @@ function Title.keypressed(key)
 end
 
 function Title.mousemoved(x, y)
-    selectedIndex = Layout.mousemoved(x, y, Title.buttons)
+    selectedIndex = Widgets.mousemoved(x, y, Title.buttons)
 end
 
 function Title.mousepressed(x, y, button)
     if button == 1 then
-        local result = Layout.mousepressed(x, y, button, Title.buttons)
+        local result = Widgets.mousepressed(x, y, button, Title.buttons)
         -- 如果按钮返回了场景名，可能需要传递出去，场景切换由 App.switchTo() 统一处理
     end
 end

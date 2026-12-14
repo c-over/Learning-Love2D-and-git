@@ -4,7 +4,7 @@
 
 local App     = require("core.app")
 local Assets  = require("core.assets")
-local Layout  = require("layout")
+local Coords = require("ui.coords")
 local Config  = require("config")
 
 local Player        = require("player")
@@ -36,19 +36,23 @@ local SCENES = {
 
 -- 开发用冒烟测试：`love . --smoke` 会逐个切换场景、跑若干帧并退出，
 -- 适合重构后快速回归（正常游玩不受影响）。
-local function smokeRequested(args)
+-- 开发用截图：`love . --shots` 逐屏存 PNG 到存档目录的 shots/，用于肉眼核对 UI 坐标。
+local function hasFlag(args, flag)
     for i = 1, #(args or {}) do
-        if args[i] == "--smoke" then return true end
+        if args[i] == flag then return true end
     end
     return false
 end
 
+local Shots = require("dev.shots")
+
 function love.load(args)
-    local smoke = smokeRequested(args)
-    if smoke then
+    local smoke = hasFlag(args, "--smoke")
+    local shots = hasFlag(args, "--shots")
+    if smoke or shots then
         -- 出错时把堆栈打到控制台并退出，而不是停在蓝屏
         love.errorhandler = function(msg)
-            io.stderr:write("[SMOKE ERROR] " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")
+            io.stderr:write("[DEV ERROR] " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")
             io.stderr:flush()
             return function() return 1 end
         end
@@ -61,7 +65,7 @@ function love.load(args)
     App.fonts = Assets.fonts
     App.audio = Assets.audio
 
-    Layout.resize(love.graphics.getWidth(), love.graphics.getHeight())
+    Coords.resize(love.graphics.getWidth(), love.graphics.getHeight())
 
     App.registerAll(SCENES)
 
@@ -95,19 +99,23 @@ function love.load(args)
 
     if smoke then
         require("dev.selftest").run()
+    elseif shots then
+        Shots.start()
     end
 end
 
 function love.update(dt)
     App.update(dt)
+    Shots.onUpdate()
 end
 
 function love.draw()
     App.draw()
+    Shots.onDraw()
 end
 
 function love.resize(w, h)
-    Layout.resize(w, h)
+    Coords.resize(w, h)
 end
 
 function love.keypressed(key)

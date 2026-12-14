@@ -1,10 +1,11 @@
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
 local StoryManager = require("StoryManager")
 local Player = require("player")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 
 local ShopUI = {}
 ShopUI.merchant = nil
@@ -54,8 +55,8 @@ ShopUI.buttons = {
 local GRID_CONFIG = {
     cols = 5, rows = 4, slotSize = 64, margin = 12, startX = 100, startY = 170
 }
-UIGrid.config("shop_buy", GRID_CONFIG)
-UIGrid.config("shop_sell", GRID_CONFIG)
+Grid.config("shop_buy", GRID_CONFIG)
+Grid.config("shop_sell", GRID_CONFIG)
 
 --------------------------------------------------
 -- 核心功能
@@ -160,11 +161,11 @@ function ShopUI.draw()
     -- 保存当前字体 (良好的编程习惯)
     local oldFont = love.graphics.getFont()
     local vWinX, vWinY = 80, 80
-    local vWinW, vWinH = Layout.virtualWidth - 160, Layout.virtualHeight - 140
+    local vWinW, vWinH = Coords.virtualWidth - 160, Coords.virtualHeight - 140
     
     -- 转换为屏幕坐标
-    local sWinX, sWinY = Layout.toScreen(vWinX, vWinY)
-    local sWinW, sWinH = Layout.toScreen(vWinW, vWinH)
+    local sWinX, sWinY = Coords.toScreen(vWinX, vWinY)
+    local sWinW, sWinH = Coords.toScreen(vWinW, vWinH)
 
     love.graphics.setColor(COLORS.panel)
     love.graphics.rectangle("fill", sWinX, sWinY, sWinW, sWinH, 10, 10)
@@ -180,8 +181,8 @@ function ShopUI.draw()
         local vTx = vTabStartX + (i-1) * (vTabW + 5)
         local vTy = vWinY + 15
         
-        local sTx, sTy = Layout.toScreen(vTx, vTy)
-        local sTw, sTh = Layout.toScreen(vTabW, vTabH)
+        local sTx, sTy = Coords.toScreen(vTx, vTy)
+        local sTw, sTh = Coords.toScreen(vTabW, vTabH)
         
         if ShopUI.activeTab == i then
             love.graphics.setColor(COLORS.tab_active)
@@ -297,15 +298,15 @@ function ShopUI.draw()
     if ShopUI.activeTab == 1 then
         local vContentX = vWinX + 40
         local vContentY = vWinY + 80
-        local sContentX, sContentY = Layout.toScreen(vContentX, vContentY)
+        local sContentX, sContentY = Coords.toScreen(vContentX, vContentY)
         
         -- 绘制商人名字
         love.graphics.setColor(COLORS.gold)
         love.graphics.print(ShopUI.merchant.name or "商人", sContentX, sContentY)
         
         -- 绘制对话框背景
-        local sRectX, sRectY = Layout.toScreen(vContentX, vContentY + 30)
-        local sRectW, sRectH = Layout.toScreen(vWinW - 80, 200)
+        local sRectX, sRectY = Coords.toScreen(vContentX, vContentY + 30)
+        local sRectW, sRectH = Coords.toScreen(vWinW - 80, 200)
         love.graphics.setColor(0, 0, 0, 0.3)
         love.graphics.rectangle("fill", sRectX, sRectY, sRectW, sRectH, 5, 5)
         
@@ -329,16 +330,16 @@ function ShopUI.draw()
         end
         
         -- 绘制对话文本
-        local sTextX, sTextY = Layout.toScreen(vContentX + 20, vContentY + 50)
-        local sTextW = Layout.toScreen(vWinW - 120, 0)
+        local sTextX, sTextY = Coords.toScreen(vContentX + 20, vContentY + 50)
+        local sTextW = Coords.toScreen(vWinW - 120, 0)
         love.graphics.setColor(COLORS.text)
         love.graphics.printf(dialogue, sTextX, sTextY, sTextW, "left")
         
         -- 绘制交互按钮 (如果有)
         if btnText then
             local vBtnX, vBtnY = vContentX + 20, vContentY + 180
-            local sBtnX, sBtnY = Layout.toScreen(vBtnX, vBtnY)
-            local sBtnW, sBtnH = Layout.toScreen(120, 40)
+            local sBtnX, sBtnY = Coords.toScreen(vBtnX, vBtnY)
+            local sBtnW, sBtnH = Coords.toScreen(120, 40)
             
             -- 简单的按钮绘制
             local mx, my = love.mouse.getPosition()
@@ -349,7 +350,7 @@ function ShopUI.draw()
             
             love.graphics.rectangle("fill", sBtnX, sBtnY, sBtnW, sBtnH, 5)
             love.graphics.setColor(1, 1, 1)
-            love.graphics.printf(btnText, sBtnX, sBtnY + select(2,Layout.toScreen(0,10)), sBtnW, "center")
+            love.graphics.printf(btnText, sBtnX, sBtnY + select(2,Coords.toScreen(0,10)), sBtnW, "center")
             
             -- 记录按钮 rect 供点击检测 (临时存储在 ShopUI)
             ShopUI.questBtnRect = {x=vBtnX, y=vBtnY, w=120, h=40}
@@ -358,19 +359,19 @@ function ShopUI.draw()
         end
 
     elseif ShopUI.activeTab == 2 then
-        -- 买卖界面的 UIGrid 已经处理了 Layout.toScreen，所以不需要大改
-        -- 但要确保 UIGrid.config 里的 startY 是虚拟坐标
-        UIGrid.useConfig("shop_buy")
-        UIGrid.drawAll(drawSlot, currentItems, UIGrid.hoveredSlotIndex)
-        UIGrid.drawScrollbar(#currentItems)
+        -- 买卖界面的 UIGrid 已经处理了 Coords.toScreen，所以不需要大改
+        -- 但要确保 Grid.config 里的 startY 是虚拟坐标
+        Grid.useConfig("shop_buy")
+        Grid.drawAll(drawSlot, currentItems, Grid.hoveredSlotIndex)
+        Grid.drawScrollbar(#currentItems)
 
     elseif ShopUI.activeTab == 3 then
-        UIGrid.useConfig("shop_sell")
-        UIGrid.drawAll(drawSlot, currentItems, UIGrid.hoveredSlotIndex)
-        UIGrid.drawScrollbar(#currentItems)
+        Grid.useConfig("shop_sell")
+        Grid.drawAll(drawSlot, currentItems, Grid.hoveredSlotIndex)
+        Grid.drawScrollbar(#currentItems)
         -- 一键出售按钮 (仅在卖出页显示)
         local btnW, btnH = 160, 40
-        local btnX, btnY = Layout.toScreen(100, 80 - 60)
+        local btnX, btnY = Coords.toScreen(100, 80 - 60)
         local mx, my = love.mouse.getPosition()
         
         -- 悬停
@@ -398,8 +399,9 @@ function ShopUI.draw()
     end
 
     -- Tooltip
-    if ShopUI.activeTab ~= 1 and UIGrid.hoveredSlotIndex then
-        local itemDataIndex = (UIGrid.page - 1) * UIGrid.itemsPerPage + 1 + UIGrid.scrollOffset + UIGrid.hoveredSlotIndex - 1
+    if ShopUI.activeTab ~= 1 and Grid.hoveredSlotIndex then
+        -- 数据序号与 Grid.drawAll 的 baseIndex 保持一致：跳过 scrollOffset 后就是悬停格
+        local itemDataIndex = Grid.scrollOffset + Grid.hoveredSlotIndex
         local item = currentItems[itemDataIndex]
         if item then
             local def = ItemManager.get(item.id)
@@ -422,10 +424,10 @@ function ShopUI.draw()
 
     -- 底部按钮
     for i, btn in ipairs(ShopUI.buttons) do
-        local bx, by = Layout.toScreen(btn.x, btn.y)
+        local bx, by = Coords.toScreen(btn.x, btn.y)
         
         -- [关键修复] 缩放宽高
-        local bw, bh = Layout.toScreen(btn.w, btn.h)
+        local bw, bh = Coords.toScreen(btn.w, btn.h)
 
         if ShopUI.hoveredButtonIndex == i then
             love.graphics.setColor(COLORS.tab_active)
@@ -449,13 +451,12 @@ function ShopUI.keypressed(key)
         App.switchTo(ShopUI.previousScene or "game")
     elseif key == "1" or key == "2" or key == "3" then
         ShopUI.activeTab = tonumber(key)
-        UIGrid.page = 1
-        UIGrid.scrollOffset = 0
+        Grid.scrollOffset = 0
     end
 end
 
 function ShopUI.mousepressed(x, y, button)
-    local vx, vy = Layout.toVirtual(x, y)
+    local vx, vy = Coords.toVirtual(x, y)
     local isShift = love.keyboard.isDown("lshift", "rshift")
 
     -- 1. 标签页切换
@@ -470,15 +471,14 @@ function ShopUI.mousepressed(x, y, button)
         local ty = winY + 15
         if vx >= tx and vx <= tx + tabW and vy >= ty and vy <= ty + tabH then
             ShopUI.activeTab = i
-            UIGrid.page = 1
-            UIGrid.scrollOffset = 0
+            Grid.scrollOffset = 0
             return
         end
     end
         -- 任务按钮 (对话页)
     if ShopUI.activeTab == 1 and button == 1 and ShopUI.questBtnRect then
         local b = ShopUI.questBtnRect
-        -- vx, vy 是通过 Layout.toVirtual(x, y) 获取的
+        -- vx, vy 是通过 Coords.toVirtual(x, y) 获取的
         if vx >= b.x and vx <= b.x + b.w and vy >= b.y and vy <= b.y + b.h then
             
             local step = StoryManager.getVar("boss_quest_step")
@@ -515,12 +515,12 @@ function ShopUI.mousepressed(x, y, button)
         end
     end
     -- 2. 底部按钮 (离开商店)
-    if Layout.mousepressed(x, y, button, ShopUI.buttons) then return end
+    if Widgets.mousepressed(x, y, button, ShopUI.buttons) then return end
     
     -- 3. 一键出售按钮 (仅在卖出页)
     if ShopUI.activeTab == 3 then
         -- 重新计算按钮位置 (需与 draw 中的逻辑一致)
-        local winW, winH = Layout.virtualWidth-160, Layout.virtualHeight-140
+        local winW, winH = Coords.virtualWidth-160, Coords.virtualHeight-140
         local btnW, btnH = 160, 40
         local btnX = winX + 20
         local btnY = winY + winH - 60
@@ -542,10 +542,10 @@ function ShopUI.mousepressed(x, y, button)
 
     -- 4. 物品列表交互 (买入/卖出)
     if ShopUI.activeTab == 2 or ShopUI.activeTab == 3 then
-        local visualIndex = UIGrid.getIndexAtPosition(vx, vy)
+        local visualIndex = Grid.getIndexAtPosition(vx, vy)
         if visualIndex and button == 1 then
             local itemsList = (ShopUI.activeTab == 2) and ShopUI.merchant.items or getSellableItems()
-            local itemDataIndex = math.floor(UIGrid.scrollOffset) + visualIndex
+            local itemDataIndex = math.floor(Grid.scrollOffset) + visualIndex
             
             local item = itemsList[itemDataIndex]
             if item then
@@ -606,7 +606,7 @@ function ShopUI.mousepressed(x, y, button)
 end
 
 function ShopUI.mousemoved(x, y)
-    local vx, vy = Layout.toVirtual(x, y)
+    local vx, vy = Coords.toVirtual(x, y)
 
     ShopUI.hoveredTabIndex = nil
     local tabW, tabH = 100, 35
@@ -622,12 +622,12 @@ function ShopUI.mousemoved(x, y)
     end
 
     if ShopUI.activeTab == 2 or ShopUI.activeTab == 3 then
-        UIGrid.hoveredSlotIndex = UIGrid.getIndexAtPosition(vx, vy)
+        Grid.hoveredSlotIndex = Grid.getIndexAtPosition(vx, vy)
     else
-        UIGrid.hoveredSlotIndex = nil
+        Grid.hoveredSlotIndex = nil
     end
 
-    ShopUI.hoveredButtonIndex = Layout.mousemoved(x, y, ShopUI.buttons)
+    ShopUI.hoveredButtonIndex = Widgets.mousemoved(x, y, ShopUI.buttons)
 end
 
 function ShopUI.wheelmoved(x, y)
@@ -637,7 +637,7 @@ function ShopUI.wheelmoved(x, y)
     elseif ShopUI.activeTab == 3 then
         count = #getSellableItems()
     end
-    if count > 0 then UIGrid.scroll(-y, count) end
+    if count > 0 then Grid.scroll(-y, count) end
 end
 
 return ShopUI

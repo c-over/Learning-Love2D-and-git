@@ -111,11 +111,23 @@ firstgame2/
 - 全局 `Fonts` 别名删除，全部改为 `App.fonts.*`（约 60 处）。
 - 冒烟测试扩到 12 项：六标签逐个绘制、导航点击、标题按钮进游戏。
 
+### 2026-12-14：P3 第二步（UI 坐标与网格统一）
+
+- **删掉两套并存布局**：`layout.lua`(130) 与 `UIGrid.lua`(315) 已删除，拆成三个单一职责模块：
+  - `ui/coords.lua` —— 唯一坐标权威。虚拟分辨率 800x600，等比缩放 + 居中留边，提供 `toScreen/toVirtual/px/mouse/resize`。旧版 `scaleX/scaleY` 各算各的，窗口一旦不是 4:3 画面就被拉扁。
+  - `ui/widgets.lua` —— 按钮命中（虚拟坐标查序号）、悬停、点击、`drawDebugBox`、描边文字。顺手清掉两个全局泄漏（`Layout.draw` 里未声明的 `offsetY`、全局函数 `DrawOutlinedText`），并删掉没人调用的通用画板 `Layout.draw`。
+  - `ui/grid.lua` —— 原网格控件（原 `UIGrid`），依赖 coords/widgets。滚动的 clamp 重写：旧逻辑 `maxOffset - remainder + step` 能算出大于 `maxOffset` 的值，再靠一条 `> itemCount` 的判断兜底；现在是「对齐整行 + 夹紧到 [0, maxOffset]」。同时删掉 `Grid.page` 这个从未递增的死字段（`shop_ui` 靠它算 tooltip 序号，改为直接用 `Grid.scrollOffset`，与 `drawAll` 的 baseIndex 对齐）。
+- 31 处 `require`、约 450 处调用点脚本化机械替换；全仓库 `Layout.` / `UIGrid.` 残留为 0，`800/600` 常量只剩 `coords.lua` 与 `conf.lua`。
+- 默认窗口 1024x768 正好 4:3，等比缩放后观感与改动前一致（scale 1.28、无留边）；非 4:3 窗口从"拉伸铺满"改为"居中留黑边"。
+- 新增 `dev/shots.lua`（`love . --shots`）：逐屏截图存到存档目录 `shots/`，补上"冒烟测试只验证不崩、不验证坐标"的缺口。本次已逐张核对 13 屏（标题 / 游戏 HUD / 暂停菜单六页 / 商店对话·买入·卖出 / 战斗 / 设置）。
+- 冒烟测试扩到 14 项，新增两组：五种窗口尺寸下 `toScreen↔toVirtual` 往返与等比校验；网格格子命中往返 + 上下滚动边界。
+
 ### 遗留（下一步）
 
 1. `battle`(252) + `BattleMenu`(616) 仍互相 require：规则层应拿掉 `love.graphics`，状态从 UI 里搬进 `systems/combat.lua`。
 2. `shop_ui`(600) 尚未拆面板，也没用 `ui/pause/shared` 的格子渲染器。
-3. `Layout` 与 `UIGrid` 两套布局并存，需要二选一。
-4. 存档 schema 仍是直接序列化运行态。
-5. 每次改动后跑 `love . --smoke` 做回归；它目前会顺带写一次存档，后续给 smoke 加 no-save 开关。
+3. 存档 schema 仍是直接序列化运行态。
+4. 每次改动后跑 `love . --smoke` 做回归；它目前会顺带写一次存档，后续给 smoke 加 no-save 开关。
+5. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
+
 

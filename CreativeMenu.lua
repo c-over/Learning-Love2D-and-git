@@ -1,17 +1,17 @@
 local App = require("core.app")
 local CreativeMenu = {}
-local Layout = require("layout")
-local UIGrid = require("UIGrid")
+local Coords = require("ui.coords")
+local Grid = require("ui.grid")
 local Map = require("map")
 local CreativeManager = require("CreativeManager")
 
 -- 配置
-local WIN_W = Layout.virtualWidth - 80
-local WIN_H = Layout.virtualHeight - 80
+local WIN_W = Coords.virtualWidth - 80
+local WIN_H = Coords.virtualHeight - 80
 
 function CreativeMenu.load()
     -- 配置 Grid 显示所有 Tiles
-    UIGrid.config("creative_tiles", {
+    Grid.config("creative_tiles", {
         cols = 10, rows = 6,
         slotSize = 56, margin = 8,
         startX = 60, startY = 80
@@ -20,8 +20,8 @@ end
 
 function CreativeMenu.draw()
     -- 1. 背景
-    local sx, sy = Layout.toScreen(40, 40)
-    local sw, sh = Layout.toScreen(WIN_W, WIN_H)
+    local sx, sy = Coords.toScreen(40, 40)
+    local sw, sh = Coords.toScreen(WIN_W, WIN_H)
     
     love.graphics.setColor(0.1, 0.1, 0.15, 0.95)
     love.graphics.rectangle("fill", sx, sy, sw, sh, 8)
@@ -36,7 +36,7 @@ function CreativeMenu.draw()
     love.graphics.print("左键: 选择画笔 | 右键: 放入快捷栏", sx + 250, sy + 22)
     
     -- 2. 绘制 Grid
-    UIGrid.useConfig("creative_tiles")
+    Grid.useConfig("creative_tiles")
     local list = CreativeManager.allTiles
     
     local function render(idx, x, y, w, h, state)
@@ -76,18 +76,18 @@ function CreativeMenu.draw()
         love.graphics.printf(key, x, y + h - 14, w, "center")
     end
     
-    UIGrid.drawAll(render, list, UIGrid.hoveredSlotIndex)
-    UIGrid.drawScrollbar(#list)
+    Grid.drawAll(render, list, Grid.hoveredSlotIndex)
+    Grid.drawScrollbar(#list)
 end
 
 function CreativeMenu.mousepressed(x, y, button)
-    local vx, vy = Layout.toVirtual(x, y)
+    local vx, vy = Coords.toVirtual(x, y)
     
-    if UIGrid.checkScrollbarPress(vx, vy, #CreativeManager.allTiles) then return end
+    if Grid.checkScrollbarPress(vx, vy, #CreativeManager.allTiles) then return end
     
-    local idx = UIGrid.getIndexAtPosition(vx, vy)
+    local idx = Grid.getIndexAtPosition(vx, vy)
     if idx then
-        local realIdx = math.floor(UIGrid.scrollOffset) + idx
+        local realIdx = math.floor(Grid.scrollOffset) + idx
         local key = CreativeManager.allTiles[realIdx]
         
         if key then
@@ -109,15 +109,15 @@ function CreativeMenu.mousepressed(x, y, button)
 end
 
 function CreativeMenu.wheelmoved(x, y)
-    UIGrid.scroll(-y, #CreativeManager.allTiles)
+    Grid.scroll(-y, #CreativeManager.allTiles)
 end
 
 function CreativeMenu.mousemoved(x, y)
-    local vx, vy = Layout.toVirtual(x, y)
-    if UIGrid.scrollbar.isDragging then
-        UIGrid.updateScrollbarDrag(vx, vy, #CreativeManager.allTiles)
+    local vx, vy = Coords.toVirtual(x, y)
+    if Grid.scrollbar.isDragging then
+        Grid.updateScrollbarDrag(vx, vy, #CreativeManager.allTiles)
     else
-        UIGrid.hoveredSlotIndex = UIGrid.getIndexAtPosition(vx, vy)
+        Grid.hoveredSlotIndex = Grid.getIndexAtPosition(vx, vy)
     end
 end
 

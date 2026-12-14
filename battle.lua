@@ -2,7 +2,7 @@ local App = require("core.app")
 local Battle = {}
 local Player = require("player")
 local Config = require("config")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
 local MagicManager = require("MagicManager")
@@ -49,7 +49,7 @@ function Battle.playerAttackAction()
     
     -- [新增] 2. 播放 Sword 特效
     -- 获取怪物屏幕坐标
-    local w, h = Layout.virtualWidth, Layout.virtualHeight
+    local w, h = Coords.virtualWidth, Coords.virtualHeight
     local panelH = 160
     local cx, cy = w/2, (h - panelH)/2
     
@@ -81,7 +81,7 @@ function Battle.onBattleMenuAction(type, target)
     -- 计算特效坐标
     -- 怪物位置: 屏幕水平中心, 垂直方向是 (屏幕高 - UI高)/2
     -- 必须与 Battle.draw 中的绘制坐标公式保持一致
-    local w, h = Layout.virtualWidth, Layout.virtualHeight
+    local w, h = Coords.virtualWidth, Coords.virtualHeight
     local panelH = 160
     local enemyX = w / 2
     local enemyY = (h - panelH) / 2 
@@ -159,7 +159,7 @@ function Battle.onBattleMenuAction(type, target)
             BattleMenu.addLog(msg or "使用了物品")
             
             -- [新增] 播放喝药音效/特效 (在玩家身上)
-            local w, h = Layout.virtualWidth, Layout.virtualHeight
+            local w, h = Coords.virtualWidth, Coords.virtualHeight
             local px, py = 100, h - 150
             -- 假设 "potion_use" 在 effects.json 里配置了 sound
             EffectManager.spawn("potion_use", px, py, {1,1,1}, 1)

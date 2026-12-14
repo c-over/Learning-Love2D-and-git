@@ -1,6 +1,6 @@
 local App = require("core.app")
 local Debug = {}
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Player = require("player")
 local Config = require("config")
 local StoryManager = require("StoryManager")

@@ -1,9 +1,9 @@
 -- ui/pause/craft.lua
 -- 「合成制作」页：左侧素材格 + 右侧配方列表。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local ItemManager = require("ItemManager")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 local Crafting = require("Crafting")
 local GameUI = require("game_ui")
 local S = require("ui.pause.shared")
@@ -11,28 +11,28 @@ local S = require("ui.pause.shared")
 local Craft = { gridConfig = "menu_craft_bag" }
 
 function Craft.init()
-    UIGrid.config(Craft.gridConfig, { cols = 4, rows = 6, slotSize = 56, margin = 8, startX = 160, startY = 100 })
+    Grid.config(Craft.gridConfig, { cols = 4, rows = 6, slotSize = 56, margin = 8, startX = 160, startY = 100 })
 end
 
 function Craft.draw(pm)
-    UIGrid.useConfig(Craft.gridConfig)
+    Grid.useConfig(Craft.gridConfig)
     local currentItems = S.getCurrentList(pm)
-    UIGrid.drawAll(S.createSlotRenderer(currentItems), currentItems, UIGrid.hoveredSlotIndex)
-    UIGrid.drawScrollbar(#currentItems)
+    Grid.drawAll(S.createSlotRenderer(currentItems), currentItems, Grid.hoveredSlotIndex)
+    Grid.drawScrollbar(#currentItems)
 
     local L = S.getCraftListLayout()
-    local sx, sy = Layout.toScreen(L.x, L.y)
-    local sw, sh = Layout.toScreen(L.w, L.h)
+    local sx, sy = Coords.toScreen(L.x, L.y)
+    local sw, sh = Coords.toScreen(L.w, L.h)
     love.graphics.setColor(0, 0, 0, 0.3)
     love.graphics.rectangle("fill", sx, sy, sw, sh, 8)
     love.graphics.setColor(1, 1, 1, 0.2)
     love.graphics.rectangle("line", sx, sy, sw, sh, 8)
     love.graphics.setColor(1, 0.8, 0.2)
-    local sTitleX, sTitleY = Layout.toScreen(L.x + 10, L.y + 10)
+    local sTitleX, sTitleY = Coords.toScreen(L.x + 10, L.y + 10)
     love.graphics.setFont(App.fonts.medium)
     love.graphics.print("制作列表", sTitleX, sTitleY)
 
-    local _, sHeaderH = Layout.toScreen(0, L.headerH)
+    local _, sHeaderH = Coords.toScreen(0, L.headerH)
     love.graphics.setScissor(sx, sy + sHeaderH, sw, sh - sHeaderH - 10)
 
     local startY = L.y + L.headerH + 5 - pm.craftScroll
@@ -45,8 +45,8 @@ function Craft.draw(pm)
     for i, recipe in ipairs(displayList) do
         local vItemY = startY + (i - 1) * (L.itemH + L.gap)
         if vItemY + L.itemH > L.y and vItemY < L.y + L.h then
-            local sItemX, sItemY = Layout.toScreen(L.x + 10, vItemY)
-            local sItemW, sItemH = Layout.toScreen(L.w - 20, L.itemH)
+            local sItemX, sItemY = Coords.toScreen(L.x + 10, vItemY)
+            local sItemW, sItemH = Coords.toScreen(L.w - 20, L.itemH)
 
             local canCraft = Crafting.canCraft(recipe)
             local res = ItemManager.get(recipe.resultId)
@@ -63,7 +63,7 @@ function Craft.draw(pm)
             love.graphics.setColor(1, 1, 1)
             local img, quad = ItemManager.getIcon(recipe.resultId)
             if img then
-                local s = select(2, Layout.toScreen(0, 48)) / (quad and select(3, quad:getViewport()) or img:getWidth())
+                local s = select(2, Coords.toScreen(0, 48)) / (quad and select(3, quad:getViewport()) or img:getWidth())
                 if quad then love.graphics.draw(img, quad, sItemX + 5, sItemY + 5, 0, s, s)
                 else love.graphics.draw(img, sItemX + 5, sItemY + 5, 0, s, s) end
             end
@@ -117,7 +117,7 @@ function Craft.click(pm, vx, vy, button, isShift)
         end
     end
 
-    local tipX, tipY = Layout.virtualWidth / 2 - 50, 60
+    local tipX, tipY = Coords.virtualWidth / 2 - 50, 60
     if GameUI.addFloatText then
         if success > 0 then
             GameUI.addFloatText("制作成功 x" .. success, tipX, tipY, { 0, 1, 0 })

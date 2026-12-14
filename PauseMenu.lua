@@ -2,10 +2,10 @@
 -- 暂停菜单容器：只管标签页切换、导航栏、跨页的拖拽/滚动与 tooltip。
 -- 每个标签页的内容与点击逻辑都在 ui/pause/<tab>.lua 里。
 local App = require("core.app")
-local Layout = require("layout")
+local Coords = require("ui.coords")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
-local UIGrid = require("UIGrid")
+local Grid = require("ui.grid")
 local Config = require("config")
 
 local S = require("ui.pause.shared")
@@ -55,7 +55,7 @@ function PauseMenu.draw()
     if panel and panel.draw then panel.draw(PauseMenu) end
 
     S.drawTooltip(PauseMenu)
-    UIGrid.drawOverlay(ItemManager)
+    Grid.drawOverlay(ItemManager)
     love.graphics.setColor(1, 1, 1)
 end
 
@@ -67,13 +67,13 @@ function PauseMenu.keypressed(key)
 end
 
 function PauseMenu.mousepressed(x, y, button)
-    local vx, vy = Layout.toVirtual(x, y)
+    local vx, vy = Coords.toVirtual(x, y)
     local isShift = love.keyboard.isDown("lshift", "rshift")
 
     -- 0. 已展开的右键菜单优先
-    if UIGrid.actionMenu then
-        if UIGrid.clickActionMenu(vx, vy) then return end
-        UIGrid.hideActionMenu()
+    if Grid.actionMenu then
+        if Grid.clickActionMenu(vx, vy) then return end
+        Grid.hideActionMenu()
         return
     end
 
@@ -88,8 +88,8 @@ function PauseMenu.mousepressed(x, y, button)
                 return
             end
             PauseMenu.activeTab = btn.key
-            UIGrid.scrollOffset = 0
-            UIGrid.hideActionMenu()
+            Grid.scrollOffset = 0
+            Grid.hideActionMenu()
             PauseMenu.isDragging = false
             return
         end
@@ -105,27 +105,27 @@ end
 function PauseMenu.mousereleased(x, y, button)
     if button ~= 1 then return end
 
-    UIGrid.releaseScrollbar()
+    Grid.releaseScrollbar()
     if PauseMenu.isDragging then
-        local vx, vy = Layout.toVirtual(x, y)
+        local vx, vy = Coords.toVirtual(x, y)
         local currentItems = S.getCurrentList(PauseMenu)
-        local res = UIGrid.endDrag(vx, vy, currentItems)
+        local res = Grid.endDrag(vx, vy, currentItems)
         if res then Inventory:swapItems(res.sourceItem, res.targetItem) end
         PauseMenu.isDragging = false
     end
 end
 
 function PauseMenu.mousemoved(x, y)
-    local vx, vy = Layout.toVirtual(x, y)
+    local vx, vy = Coords.toVirtual(x, y)
     local panel = activePanel()
     if panel and panel.gridConfig then
-        UIGrid.useConfig(panel.gridConfig)
+        Grid.useConfig(panel.gridConfig)
     end
 
-    if UIGrid.scrollbar.isDragging then
-        UIGrid.updateScrollbarDrag(vx, vy, #S.getCurrentList(PauseMenu))
+    if Grid.scrollbar.isDragging then
+        Grid.updateScrollbarDrag(vx, vy, #S.getCurrentList(PauseMenu))
     else
-        UIGrid.hoveredSlotIndex = UIGrid.getIndexAtPosition(vx, vy)
+        Grid.hoveredSlotIndex = Grid.getIndexAtPosition(vx, vy)
     end
 end
 
@@ -136,14 +136,14 @@ function PauseMenu.wheelmoved(x, y)
         PauseMenu.skillScroll = math.max(0, PauseMenu.skillScroll - y * 30)
     elseif PauseMenu.activeTab == "craft" then
         local mx, my = love.mouse.getPosition()
-        local vx = Layout.toVirtual(mx, my)
+        local vx = Coords.toVirtual(mx, my)
         if vx > 400 then
             PauseMenu.craftScroll = math.max(0, PauseMenu.craftScroll - y * 30)
         else
-            UIGrid.scroll(-y, #S.getCurrentList(PauseMenu))
+            Grid.scroll(-y, #S.getCurrentList(PauseMenu))
         end
     else
-        UIGrid.scroll(-y, #S.getCurrentList(PauseMenu))
+        Grid.scroll(-y, #S.getCurrentList(PauseMenu))
     end
 end
 
