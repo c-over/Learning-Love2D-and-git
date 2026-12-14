@@ -1,7 +1,9 @@
 local App = require("core.app")
 local AssetViewer = {}
 local Map = require("map")
+local MapEditor = require("dev.map_editor")
 local Coords = require("ui.coords")
+local Config = require("config")
 local Grid = require("ui.grid")
 local ItemManager = require("ItemManager")
 local EffectManager = require("EffectManager") -- [新增] 引用特效管理器
@@ -15,6 +17,7 @@ local modes = {
     { key = "icons_source", text = "图标图集 (Source)" },
     { key = "items",        text = "已定义物品" },
     { key = "tiles",        text = "地图素材" },
+    { key = "map",          text = "地图编辑" },
     { key = "anims",        text = "角色动画" },
     { key = "effects",      text = "特效预览" },
     { key = "fonts",        text = "字体预览" }
@@ -42,6 +45,12 @@ local EffectState = {
 }
 -- === 初始化 ===
 function AssetViewer.load()
+    -- 0. 地图编辑画布：起点定在存档里的玩家位置，方便直接改自己常走的那片地
+    local player = Config.data and Config.data.player
+    local px = (player and player.x) or 0
+    local py = (player and player.y) or 0
+    MapEditor.init(AssetViewer.sidebarWidth, px, py)
+
     -- 1. 加载 Tiles (核心)
     if love.filesystem.getInfo("assets/tiles.png") then
         TileState.img = love.graphics.newImage("assets/tiles.png")
@@ -157,6 +166,10 @@ function AssetViewer.update(dt)
             local frame = math.floor(AnimState.timer / anim.speed) % anim.max + 1
             anim.frame = frame
         end
+
+    -- 地图编辑画布（原游戏内创造模式）
+    elseif AssetViewer.currentMode == "map" then
+        MapEditor.update(dt)
         
     -- 特效循环更新
     elseif AssetViewer.currentMode == "effects" then
@@ -195,8 +208,8 @@ local function findTileNameByCoord(tx, ty)
         end
         
         -- 2. 集合定义的情况 (如 sand_set = {[1]={x=...}, ...})
-        -- 在创造模式下，我们通常希望选中 "sand" 这个类型，而不是 "sand_TL" 这种具体切片
-        -- 所以只要点击了 sand_set 里的任意一个格子，都返回 "sand"
+        -- 在「地图编辑」里要的是 sand 这种基础类型，而不是 sand_TL 这种具体切片
+        -- 所以点中 sand_set 里任意一格都返回 "sand"
         if type(def) == "table" and not def.x then
             for _, subDef in pairs(def) do
                 if subDef.x == tx and subDef.y == ty then
@@ -238,6 +251,7 @@ function AssetViewer.draw()
     
     if AssetViewer.currentMode == "items" then AssetViewer.drawItems()
     elseif AssetViewer.currentMode == "tiles" then AssetViewer.drawTiles()
+    elseif AssetViewer.currentMode == "map" then MapEditor.draw()
     elseif AssetViewer.currentMode == "icons_source" then AssetViewer.drawIconSheet()
     elseif AssetViewer.currentMode == "anims" then AssetViewer.drawAnims()
     elseif AssetViewer.currentMode == "fonts" then AssetViewer.drawFonts()
@@ -248,7 +262,7 @@ function AssetViewer.draw()
     
     -- 3. 提示
     love.graphics.setColor(1, 1, 1, 0.5)
-    love.graphics.print("ESC: 返回标题", 10, h - 30)
+    love.graphics.print("ESC: 返回游戏", 10, h - 30)
 end
 
 -- --- 子绘制函数 ---
@@ -521,7 +535,7 @@ function AssetViewer.drawTiles()
     
     -- 操作提示
     love.graphics.setColor(0.8, 0.8, 0.8)
-    love.graphics.print("左键: 设为画笔 | 右键: 放入快捷栏 [1]", AssetViewer.sidebarWidth + 300, 30)
+    love.graphics.print("左键: 设为画笔并进入「地图编辑」", AssetViewer.sidebarWidth + 300, 30)
 end
 function AssetViewer.drawAnims()
     local startX = AssetViewer.sidebarWidth + 50
@@ -578,7 +592,13 @@ function AssetViewer.mousepressed(x, y, button)
             end
         end
     end
-    
+
+    -- 0. 地图编辑画布（原创造模式的地图工具）
+    if AssetViewer.currentMode == "map" then
+        MapEditor.mousepressed(x, y, button)
+        return
+    end
+
     -- 1. 特效预览点击
     if AssetViewer.currentMode == "items" then
         if button == 1 then
@@ -640,25 +660,19 @@ function AssetViewer.mousepressed(x, y, button)
                 print("Copied Icon Index: " .. index)
             end
         end
-    -- 2. Tiles 交互 (核心)
+    -- 2. Tiles 交互 (核心)：选中素材 = 换画笔，然后直接回到地图编辑画布
     elseif AssetViewer.currentMode == "tiles" then
-        if TileState.selectedName then
-            if button == 1 then
-                -- 左键: 设置为画笔
-                CreativeManager.selectedTile = TileState.selectedName
-                if require("ui.floats").add then
-                    require("ui.floats").add("画笔: " .. TileState.selectedName, x, y, {0,1,0})
-                end
-                -- 自动返回游戏以便立即绘制
-                App.switchTo("game")
-                
-            elseif button == 2 then
-                -- 右键: 放入快捷栏第1格 (或提示选择槽位)
-                CreativeManager.hotbar[1] = TileState.selectedName
-                if require("ui.floats").add then
-                    require("ui.floats").add("已存入快捷栏 [1]", x, y, {1,1,0})
-                end
+        if TileState.selectedName and button == 1 then
+            local ok, base = MapEditor.setBrush(TileState.selectedName)
+            local msg
+            if ok then
+                msg = "画笔: " .. base
+                AssetViewer.currentMode = "map"
+            else
+                msg = "这个切片不能直接画（" .. tostring(TileState.selectedName) .. "）"
             end
+            local Floats = require("ui.floats")
+            if Floats.add then Floats.add(msg, x, y, ok and { 0, 1, 0 } or { 1, 0.4, 0.2 }) end
         end
     -- 3. 物品点击 (Items)
     elseif AssetViewer.currentMode == "items" then
@@ -682,6 +696,8 @@ function AssetViewer.wheelmoved(x, y)
     if AssetViewer.currentMode == "items" then
         Grid.useConfig("asset_items")
         Grid.scroll(-y, #ItemState.ids)
+    elseif AssetViewer.currentMode == "map" then
+        MapEditor.wheelmoved(y)
     elseif AssetViewer.currentMode == "tiles" then
         local ts = TileState
         if y > 0 then ts.scale = math.min(10, ts.scale + 1)
@@ -697,6 +713,10 @@ function AssetViewer.wheelmoved(x, y)
 end
 
 function AssetViewer.mousemoved(x, y, dx, dy)
+    if AssetViewer.currentMode == "map" then
+        MapEditor.mousemoved(x, y)
+        return
+    end
     if AssetViewer.currentMode == "items" then
         Grid.useConfig("asset_items")
         if Grid.scrollbar.isDragging then
@@ -718,12 +738,31 @@ function AssetViewer.mousemoved(x, y, dx, dy)
 end
 
 function AssetViewer.mousereleased(x, y, button)
+    if AssetViewer.currentMode == "map" then
+        MapEditor.mousereleased(x, y, button)
+        return
+    end
     if AssetViewer.currentMode == "items" then
         Grid.releaseScrollbar()
     end
 end
 -- 返回逻辑
 function AssetViewer.keypressed(key)
+    -- 地图编辑页：E/Tab 回素材库换画笔，Ctrl+C 导出框选，ESC 退出到游戏
+    if AssetViewer.currentMode == "map" then
+        if key == "e" or key == "tab" then
+            AssetViewer.currentMode = "tiles"
+            return
+        end
+        if MapEditor.keypressed(key) then
+            local Floats = require("ui.floats")
+            if Floats.add then Floats.add(MapEditor.lastMessage or "已导出", 400, 300, { 0, 1, 1 }) end
+            return
+        end
+        if key == "escape" then App.switchTo("game") end
+        return
+    end
+
     if key == "escape" or key == "e" or key == "tab" then
         App.switchTo("game")
     end

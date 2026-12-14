@@ -296,6 +296,20 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 分支策略：本地历史是全新一条根（`5414e58` 起 17 次提交），与远端 `main`（2025-08 ~ 2025-12 的 54 次提交）无关。为避免覆盖旧历史，新版本推到 **`refactor`** 分支，远端 `main` 原样保留；本地 `master` 改名 `refactor` 并跟踪 `origin/refactor`。annotated tag `ver0.2.0` 同步推送。
 - 后续若要合并：要么在 GitHub 上把默认分支切到 `refactor`，要么用 PR 把 `refactor` 合进 `main`（历史无关，需要允许 unrelated histories，等于放弃旧 54 次提交的线性历史）。
 
+### 2026-12-14：把「创造模式」从游戏里摘出去，变成资产管理器的地图编辑页（P8）
+
+原来的创造模式是「游戏内按 F4 变成地图编辑器」：`CreativeManager`（素材库 + 快捷栏 + 蓝图导出）、`world/creative_tools.lua`（画笔/橡皮/吸管/框选）、`game.lua` 的 update/draw/key 三处分支、`HUD.hotbar` 的素材快捷栏、`core/app` 的 `flags.creative`。问题不只是挡在玩家面前：素材页点一下就 `switchTo("game")` 落回游戏，工具状态散在三个模块里，`asset_viewer.lua` 还直接读写全局 `CreativeManager`（运行时其实是 nil，点素材必崩）。
+
+- 新增 `dev/map_editor.lua`：完整的地图画布，自己持有画笔/框选/镜头/导出。`gridAt/screenOf` 做像素↔格子换算，`normalizeTileName` 把素材页里的切片名（`sand_C`/`grass_TL`/`sand_set`）归一成可画的地形类型，非地形切片（桥梁等）拒绝成为画笔。导出蓝图 `buildBlueprint` 只产出文本（便于测试），`exportRegion` 负责写 `blueprints/xx.lua` + 复制剪贴板。
+- `dev/asset_viewer.lua` 新增「地图编辑」页（侧栏第 4 项）：画布画在世界地图上（`translate(originX,0)` + `Map.draw(camX,camY)`），带格子网、悬停光标、框选高亮、顶栏（画笔/格子/框选大小）；「地图素材」页左键点切片 = 换画笔并自动跳回编辑页，不再切场景。
+- `game.lua`：删掉创造分支（update 只留 `Mining.update`，draw 只留 `Mining.draw`，keypressed 去掉 Tab/E→资产库、Ctrl+C→蓝图、ESC 清残留），`game.lua` 不再 require `Floats`/`CreativeManager`。
+- `ui/hud/hotbar.lua`：删掉 `drawCreativeSlot`/素材快捷栏分支，只保留物品栏 + 主副手。
+- `core/app.lua`：`flags` 只剩 `debug`，删 `isCreative/toggleCreative`。
+- `main.lua`：删 `CreativeManager.init()`；F4 改为「打开资产管理器并落在地图编辑页」（仍受 `DevGate` 保护）。
+- 删除 `CreativeManager.lua` 与 `world/creative_tools.lua`（`git rm`），创造模式的代码面从 3 个模块收敛到 1 个 dev 模块。
+- 冒烟：`creative hud` / `creative paint` 两条换成 `asset viewer map mode`（点侧栏第 4 项必须真的切到 map 页并跑帧绘制）与 `map editor tools`（切片归一、左键画 sand、中键吸管、右键擦成水、框选坐标归一、蓝图文本含原点与 `"sand"`、文件真的落到 `blueprints/`），仍是 35 项全过。
+- 截图：`--shots` 增加 `12_asset_tiles.png` / `12b_map_editor.png`（共 20 张），肉眼确认顶栏排字不再互相压、格子网可见、框选与光标位置正确。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。

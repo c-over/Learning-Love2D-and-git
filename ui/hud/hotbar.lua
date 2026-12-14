@@ -1,9 +1,7 @@
 -- ui/hud/hotbar.lua
 -- 底部快捷栏（10 格）+ 主手/副手两个装备位。
--- 普通模式显示可用物品，创造模式显示地图素材（画笔）。
 local App = require("core.app")
 local Coords = require("ui.coords")
-local Map = require("map")
 local Player = require("player")
 local Config = require("config")
 local ItemManager = require("ItemManager")
@@ -15,8 +13,6 @@ local Hotbar = {}
 Hotbar.SLOTS = 10
 Hotbar.SLOT_SIZE = 50
 Hotbar.SLOT_MARGIN = 5
-
-local CreativeManager = require("CreativeManager")
 
 local function geometry()
     local totalW = Hotbar.SLOTS * (Hotbar.SLOT_SIZE + Hotbar.SLOT_MARGIN)
@@ -45,15 +41,6 @@ end
 -- 使用
 ------------------------------------------------------------------------
 function Hotbar.useSlot(index)
-    if App.flags.creative then
-        local tile = CreativeManager.hotbar[index]
-        if tile then
-            CreativeManager.selectedTile = tile
-            Floats.add("画笔: " .. tile, Player.data.x, Player.data.y - 50, { 0, 1, 0 })
-        end
-        return
-    end
-
     local item = items()[index]
     if not item then return end
 
@@ -81,22 +68,6 @@ end
 ------------------------------------------------------------------------
 -- 绘制
 ------------------------------------------------------------------------
-local function drawCreativeSlot(i, sx, sy, ss)
-    local tileKey = CreativeManager.hotbar[i]
-    if not tileKey then return end
-
-    local quad = Map.quads[tileKey]
-    if not quad and type(Map.quads[tileKey]) == "table" then
-        quad = Map.quads[tileKey][15]
-    end
-    if not quad then return end
-
-    local tex = Map.mainBatch:getTexture()
-    local _, _, qw = quad:getViewport()
-    local s = (ss * 0.8) / qw
-    love.graphics.draw(tex, quad, sx + ss * 0.1, sy + ss * 0.1, 0, s, s)
-end
-
 local function drawItemSlot(item, sx, sy, ss)
     local img, quad = ItemManager.getIcon(item.id)
     if img then
@@ -160,17 +131,13 @@ function Hotbar.draw()
         love.graphics.setLineWidth(2)
         love.graphics.rectangle("line", sx, sy, ss, ss, 4)
 
-        if App.flags.creative then
-            drawCreativeSlot(i, sx, sy, ss)
-        else
-            local item = hotbarItems[i]
-            if item then drawItemSlot(item, sx, sy, ss) end
+        local item = hotbarItems[i]
+        if item then drawItemSlot(item, sx, sy, ss) end
 
-            local keyNum = (i == 10) and 0 or i
-            love.graphics.setColor(1, 1, 1, 0.5)
-            love.graphics.setFont(App.fonts.small)
-            love.graphics.print(keyNum, sx + 2, sy - 12)
-        end
+        local keyNum = (i == 10) and 0 or i
+        love.graphics.setColor(1, 1, 1, 0.5)
+        love.graphics.setFont(App.fonts.small)
+        love.graphics.print(keyNum, sx + 2, sy - 12)
     end
 
     drawHand("main_hand", "主手", 0, startX, startY)

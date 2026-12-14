@@ -6,7 +6,7 @@
 --   App.current  当前场景对象
 --   App.fonts    字体表（Assets 填充）
 --   App.audio    音频表（Assets 填充）
---   App.flags    运行开关：debug / creative
+--   App.flags    运行开关：debug
 -- 所有场景切换一律通过 App.switchTo(name)，不允许再直接改全局变量。
 
 local App = {
@@ -17,7 +17,7 @@ local App = {
     fonts = {},
     audio = {},
 
-    flags = { debug = false, creative = false },
+    flags = { debug = false },
 
     globalUpdates = {},   -- 与场景无关、每帧都要跑的系统
     drawHooks = {},       -- 场景绘制之后的公共图层（调试面板、飘字等）
@@ -172,16 +172,10 @@ end
 -- 运行开关
 ------------------------------------------------------------------------
 function App.isDebug() return App.flags.debug end
-function App.isCreative() return App.flags.creative end
 
 function App.toggleDebug()
     App.flags.debug = not App.flags.debug
     return App.flags.debug
-end
-
-function App.toggleCreative()
-    App.flags.creative = not App.flags.creative
-    return App.flags.creative
 end
 
 return App

@@ -1,13 +1,12 @@
 -- game.lua
--- 大地图控制层：把「世界（map/player/monsters/pickups）」「摄像机」「挖掘」「创造工具」串起来，
+-- 大地图控制层：把「世界（map/player/monsters/pickups）」「摄像机」「挖掘」串起来，
 -- 再交给 HUD 画最后一层。具体规则都在各自模块里，这里只做装配与分发。
+-- （地图编辑/创造那套工具已经搬进资产管理器 dev/map_editor.lua，游戏里不再有。）
 local App = require("core.app")
 local Core = require("core")
 local Map = require("map")
 local Camera = require("world.camera")
-local CreativeTools = require("world.creative_tools")
 local Mining = require("systems.mining")
-local Floats = require("ui.floats")
 local HUD = require("ui.hud")
 local Player = require("player")
 local PlayerAnimation = require("PlayerAnimation")
@@ -123,25 +122,15 @@ function Game.update(dt)
     local i, monster = Monster.checkCollision(Game.player, Core.aabbOverlap)
     if i then Battle.enterBattle(i, monster) end
 
-    if App.flags.creative then
-        -- 创造模式：左键画、右键擦、中键吸管、Shift+拖拽框选
-        CreativeTools.update({
-            player = Game.player,
-            camera = Camera,
-            tileSize = Game.tileSize,
-            blocked = HUD.isHovering,
-        })
-    else
-        -- 生存模式：按住左键持续挖掘
-        Mining.update(dt, {
-            player = Game.player,
-            camera = Camera,
-            tileSize = Game.tileSize,
-            map = Map,
-            blocked = HUD.isHovering,
-            toolEfficiency = Player.getToolEfficiency,
-        })
-    end
+    -- 按住左键持续挖掘
+    Mining.update(dt, {
+        player = Game.player,
+        camera = Camera,
+        tileSize = Game.tileSize,
+        map = Map,
+        blocked = HUD.isHovering,
+        toolEfficiency = Player.getToolEfficiency,
+    })
 
     Game.nearMerchant = Merchant.checkCollision(Game.player)
 end
@@ -171,12 +160,8 @@ function Game.draw()
         love.graphics.print("按 Z 键与 " .. Merchant.displayName(Game.nearMerchant) .. " 交谈", 200, 50)
     end
 
-    -- 4. 工具层：框选预览 / 挖掘进度
-    if App.flags.creative then
-        CreativeTools.draw(Camera)
-    else
-        Mining.draw(Camera, Game.tileSize)
-    end
+    -- 4. 工具层：挖掘进度
+    Mining.draw(Camera, Game.tileSize)
 
     -- 5. 最顶层 UI（状态栏 + 任务箭头 + 快捷栏）
     HUD.draw()
@@ -184,37 +169,6 @@ end
 
 -- ===== 输入 =====
 function Game.keypressed(key)
-    -- === 分支 A：创造模式 ===
-    if App.flags.creative then
-        local CreativeManager = require("CreativeManager")
-
-        -- Tab / E：打开素材库（充当创造模式背包）
-        if key == "tab" or key == "e" then
-            local AssetViewer = require("dev.asset_viewer")
-            AssetViewer.load()
-            AssetViewer.currentMode = "tiles"
-            App.switchTo("asset_viewer")
-            return
-        end
-
-        -- Ctrl+C：导出蓝图
-        if key == "c" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
-            Floats.add(CreativeManager.exportBlueprint(), Game.player.x, Game.player.y - 60, { 1, 1, 0 })
-            return
-        end
-
-        -- 数字键：创造模式快捷栏（HUD 内部按 App.flags.creative 走另一套素材）
-        if HUD.keypressed(key) then return end
-
-        if key == "escape" then
-            require("PauseMenu").activeTab = "system"
-            App.switchTo("menu")
-        end
-        return -- 创造模式不执行生存逻辑
-    end
-
-    -- === 分支 B：生存模式 ===
-
     -- 1. 商人交互
     if key == "z" and Game.nearMerchant then
         ShopUI.open(Game.nearMerchant)
@@ -231,12 +185,8 @@ function Game.keypressed(key)
         return
     end
 
-    -- 4. ESC：先清掉残留的创造工具状态，再进系统菜单
+    -- 4. ESC：进系统菜单
     if key == "escape" then
-        if CreativeTools.hasPendingState() then
-            CreativeTools.cancel()
-            Floats.add("操作已取消", Game.player.x, Game.player.y - 60, { 1, 1, 1 })
-        end
         require("PauseMenu").activeTab = "system"
         App.switchTo("menu")
         return

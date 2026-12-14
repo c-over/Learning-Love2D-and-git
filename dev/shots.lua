@@ -180,6 +180,45 @@ function Shots.start()
             end,
         },
         { scene = "settings", file = "11_settings.png" },
+        {
+            -- 资产管理器·地图素材页（原「创造模式背包」）
+            scene = "asset_viewer", file = "12_asset_tiles.png",
+            setup = function()
+                local AssetViewer = require("dev.asset_viewer")
+                AssetViewer.load()
+                AssetViewer.currentMode = "tiles"
+            end,
+        },
+        {
+            -- 资产管理器·地图编辑页（原游戏内创造模式，已搬到这里）
+            scene = "asset_viewer", file = "12b_map_editor.png",
+            setup = function()
+                local AssetViewer = require("dev.asset_viewer")
+                local MapEditor = require("dev.map_editor")
+                AssetViewer.load()
+                AssetViewer.currentMode = "map"
+                MapEditor.setBrush("sand")
+                -- 摆一个框选 + 把鼠标停在画布里，截图里能看到选框和光标格
+                local ts = MapEditor.tileSize
+                local gx = math.floor(MapEditor.camX / ts) + 3
+                local gy = math.floor(MapEditor.camY / ts) + 3
+                MapEditor.setRegion(gx, gy, gx + 3, gy + 2)
+                love.mouse.setPosition(MapEditor.originX + (gx + 1) * ts, (gy + 1) * ts)
+            end,
+            pose = function()
+                -- 鼠标位置在 update 里会刷新 hover，镜头也每帧跟着 WASD 走，这里钉住
+                local MapEditor = require("dev.map_editor")
+                local ts = MapEditor.tileSize
+                -- 镜头对齐到格子边界，鼠标才能稳稳落在某一格中间（截图里看得到黄色光标框）
+                MapEditor.camX = math.floor(MapEditor.camX / ts) * ts
+                MapEditor.camY = math.floor(MapEditor.camY / ts) * ts
+                local gx = math.floor(MapEditor.camX / ts) + 3
+                local gy = math.floor(MapEditor.camY / ts) + 3
+                MapEditor.setRegion(gx, gy, gx + 3, gy + 2)
+                local sx, sy = MapEditor.screenOf(gx + 1, gy + 1)
+                love.mouse.setPosition(sx + ts / 2, sy + ts / 2)
+            end,
+        },
     }
 
     print("==== SHOTS START ====")

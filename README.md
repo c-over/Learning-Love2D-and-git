@@ -1,9 +1,9 @@
 # My RPG Game（LÖVE 2D）
 
 一个用 LÖVE 11.5 写的 2D 角色扮演 + 生存建造小游戏：程序化生成的无限地图、砍树挖矿、
-商店交易、回合制战斗、任务链、创造模式。
+商店交易、回合制战斗、任务链。
 
-当前版本：**v0.2.0**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
+当前版本：**v0.2.1**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
 
 ## 运行
 
@@ -26,10 +26,10 @@
 | WASD / 方向键 | 移动（Shift 加速） |
 | 鼠标左键 | 挖矿 / 砍树（按住） |
 | Z | 与商人交谈（靠近时） |
-| E / Tab | 背包（暂停菜单）/ 创造模式素材库 |
+| E / Tab | 背包（暂停菜单） |
 | Esc | 暂停菜单 |
 | F3 | 调试面板（开发状态才有效） |
-| F4 | 创造模式开关（开发状态才有效） |
+| F4 | 打开资产管理器（开发状态才有效，落在「地图编辑」页） |
 
 ## 目录结构
 
@@ -38,10 +38,10 @@ main.lua              组合根：装配场景与系统，只做转发
 core/                 引擎层：app（场景/输入）、assets、scene、dev_gate、version
 ui/                   界面层：coords（虚拟 800×600）、widgets、grid、hud/、pause/、shop/
 scenes/               场景适配器：title / game / battle / shop / settings / gameover
-world/                camera、creative_tools
+world/                camera
 systems/              combat(规则)、mining、save、quests、item_effects
 data/                 内容数据：items / recipes / magic / story / shop / monsters / structures / quests
-dev/                  开发工具（调试面板、素材查看器、冒烟测试、截图），不进发行包
+dev/                  开发工具（调试面板、素材查看器、地图编辑、冒烟测试、截图），不进发行包
 tools/                package_release.ps1 打包脚本
 ```
 
@@ -53,7 +53,7 @@ tools/                package_release.ps1 打包脚本
 # 冒烟测试：逐个场景跑帧，输出 [OK]/[FAIL]，不写真实存档
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --smoke
 
-# 截图：17+ 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
+# 截图：20 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --shots
 ```
 

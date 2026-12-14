@@ -435,16 +435,97 @@ function SelfTest.run()
         if HUD.isHovering then error("鼠标移开快捷栏后 isHovering 仍为 true") end
     end)
 
-    -- 创造模式的 HUD 走的是另一套快捷栏（地图素材），单独跑一遍
-    checkAction("creative hud", function()
+    -- 资产管理器的「地图编辑」页：侧栏能切过去，画布能跑帧不掉
+    checkAction("asset viewer map mode", function()
         local App = require("core.app")
-        App.flags.creative = true
-        require("CreativeManager").init()
-        App.switchTo("game")
+        local AssetViewer = require("dev.asset_viewer")
+        AssetViewer.load()
+        App.switchTo("asset_viewer")
+
+        -- 点侧栏第 4 个按钮（图标图集 / 已定义物品 / 地图素材 / 地图编辑）
+        AssetViewer.mousepressed(60, 60 + 3 * 50 + 20, 1)
+        if AssetViewer.currentMode ~= "map" then
+            error("点「地图编辑」按钮没有切到 map 模式，当前是 " .. tostring(AssetViewer.currentMode))
+        end
+
         for _ = 1, 4 do App.update(1 / 60) end
         App.draw()
-        App.flags.creative = false
+    end)
+
+    -- F4 的入口：必须能把人送进资产管理器的「地图编辑」页
+    checkAction("f4 opens map editor", function()
+        local App = require("core.app")
+        local AssetViewer = require("dev.asset_viewer")
+        App.switchTo("title")
+        love.keypressed("f4")
+        if App.scene ~= "asset_viewer" then
+            error("按 F4 没有切到 asset_viewer，当前是 " .. tostring(App.scene))
+        end
+        if AssetViewer.currentMode ~= "map" then
+            error("F4 进去没有落在地图编辑页，当前是 " .. tostring(AssetViewer.currentMode))
+        end
+        for _ = 1, 3 do App.update(1 / 60) end
         App.draw()
+    end)
+
+    -- 世界层：地图编辑画布（原创造模式的画笔 / 吸管 / 橡皮 / 蓝图导出）
+    checkAction("map editor tools", function()
+        local App = require("core.app")
+        local Map = require("map")
+        local AssetViewer = require("dev.asset_viewer")
+        local MapEditor = require("dev.map_editor")
+
+        App.switchTo("asset_viewer")
+        AssetViewer.load()
+        AssetViewer.currentMode = "map"
+        MapEditor.camX, MapEditor.camY = 0, 0
+
+        local ts = MapEditor.tileSize
+        local function cx(gx) return MapEditor.originX + gx * ts + ts / 2 end
+        local function cy(gy) return gy * ts + ts / 2 end
+
+        -- 1. 切片名归一：sand_C 能当画笔，桥梁切片不行
+        if not MapEditor.setBrush("sand_C") then error("sand_C 应当归一成可画的地形") end
+        if MapEditor.brush ~= "sand" then error("画笔应当是 sand，实际是 " .. tostring(MapEditor.brush)) end
+        if MapEditor.setBrush("bridge_V_L") then error("桥梁切片不该被当成地形画笔") end
+
+        -- 2. 左键画
+        Map.setTile(4, 6, "grass")
+        MapEditor.mousepressed(cx(4), cy(6), 1)
+        MapEditor.mousereleased(cx(4), cy(6), 1)
+        if Map.getTile(4, 6) ~= "sand" then
+            error("画笔没把格子画成 sand，实际是 " .. tostring(Map.getTile(4, 6)))
+        end
+
+        -- 3. 中键吸管
+        MapEditor.brush = nil
+        MapEditor.mousepressed(cx(4), cy(6), 3)
+        if MapEditor.brush ~= "sand" then error("吸管没吸到 sand") end
+
+        -- 4. 右键擦成水
+        MapEditor.mousepressed(cx(5), cy(6), 2)
+        if Map.getTile(5, 6) ~= "water" then error("橡皮没把格子擦成 water") end
+
+        -- 5. 框选导出：文本带原点和地形，文件真的落到 blueprints/
+        MapEditor.setRegion(3, 5, 6, 8)
+        local gx1, gy1, gx2, gy2 = MapEditor.region()
+        if gx1 ~= 3 or gy1 ~= 5 or gx2 ~= 6 or gy2 ~= 8 then error("框选区域没有按格子归一") end
+
+        local text = MapEditor.buildBlueprint(gx1, gy1, gx2, gy2)
+        if not text:find("origin = { x = 3, y = 5 }", 1, true) then error("蓝图缺少原点信息") end
+        if not text:find('"sand"', 1, true) then error("蓝图里没有画上去的 sand") end
+
+        local msg = MapEditor.exportSelection({ silent = true })
+        if not msg then error("导出没有返回提示") end
+        if MapEditor.lastExport == "" then error("蓝图没有写进 blueprints/") end
+        if not love.filesystem.getInfo("blueprints/" .. MapEditor.lastExport) then
+            error("蓝图文件不存在: " .. tostring(MapEditor.lastExport))
+        end
+
+        -- 复位，别把测试画的地形留给后面的用例
+        Map.setTile(4, 6, "grass")
+        Map.setTile(5, 6, "grass")
+        MapEditor.selection = nil
     end)
 
     -- 世界层：摄像机往返 + 挖掘链路（真实掉落 + 改地形）
@@ -486,44 +567,7 @@ function SelfTest.run()
         if #Pickup.list <= beforePickups then error("挖树没有产出掉落物") end
     end)
 
-    -- 世界层：创造模式画笔 / 吸管 / 橡皮
-    checkAction("creative paint", function()
-        local App = require("core.app")
-        local Game = require("game")
-        local Map = require("map")
-        local Camera = require("world.camera")
-        local CM = require("CreativeManager")
-        local CT = require("world.creative_tools")
-
-        local ts = Game.tileSize
-        local gx = math.floor(Game.player.x / ts) + 2
-        local gy = math.floor(Game.player.y / ts) + 3
-        Map.setTile(gx, gy, "grass")
-
-        local sx, sy = Camera.toScreen(gx * ts + ts / 2, gy * ts + ts / 2)
-        love.mouse.setPosition(sx, sy)
-
-        App.flags.creative = true
-        CM.selectedTile = "tree"
-
-        local ctx = { player = Game.player, camera = Camera, tileSize = ts }
-        ctx.mouse = { [1] = true }
-        CT.update(ctx)
-        if Map.getTile(gx, gy) ~= "tree" then error("画笔没把格子画成 tree") end
-
-        CM.selectedTile = nil
-        ctx.mouse = { [3] = true }
-        CT.update(ctx)
-        if CM.selectedTile ~= "tree" then error("吸管没吸到 tree") end
-
-        ctx.mouse = { [2] = true }
-        CT.update(ctx)
-        if Map.getTile(gx, gy) ~= "water" then error("橡皮没把格子擦成 water") end
-
-        Map.setTile(gx, gy, "grass")
-        love.mouse.setPosition(0, 0)
-        App.flags.creative = false
-    end)
+    -- 世界层的挖掘用例在上面已经覆盖；创造模式那套工具已搬进 asset viewer，见 "map editor tools"
 
     -- 存档 schema：只写显式字段、派生字段一律不落盘、旧档能迁移
     checkAction("save schema", function()

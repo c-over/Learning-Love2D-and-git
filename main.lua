@@ -101,7 +101,6 @@ function love.load(args)
     Crafting.load()
     EffectManager.load()
     ItemManager.preloadAll()
-    require("CreativeManager").init()
     StoryManager.load()
     require("systems.quests").load()
     Settings.init(App.audio.music)
@@ -156,12 +155,13 @@ function love.keypressed(key)
             return
         end
         if key == "f4" then
-            local enabled = App.toggleCreative()
-            if enabled then
-                require("CreativeManager").init() -- 创造模式所需资源
-                print(">>> 创造模式开启 <<<")
-            else
-                print(">>> 创造模式关闭 <<<")
+            -- F4：直接打开资产管理器，落在「地图编辑」页（原游戏内创造模式的入口）
+            local AssetViewer = DevGate.require("dev.asset_viewer")
+            if AssetViewer then
+                AssetViewer.load()
+                AssetViewer.currentMode = "map"
+                App.switchTo("asset_viewer")
+                print(">>> 资产管理器 · 地图编辑 <<<")
             end
             return
         end
