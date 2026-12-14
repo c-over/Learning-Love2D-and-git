@@ -564,11 +564,37 @@ function SelfTest.run()
             error("背包条目数迁移后变了")
         end
 
-        -- 把迁移结果按 v2 schema 写一份预览，供人工核对（不写 save.json）
-        Save.write(Save.collect({ player = store.player, inventory = store.inventory, settings = store.settings }),
-            "save_v2_preview.json")
+        -- 迁移结果按 v2 schema 再序列化一次，确认能编码（不写任何正式档）
+        local ok, encoded = pcall(require("dkjson").encode, Save.collect({
+            player = store.player, inventory = store.inventory, settings = store.settings,
+        }), { indent = true })
+        if not ok or type(encoded) ~= "string" then error("迁移结果无法编码") end
+
         print(string.format("  [migration] v%s -> lv%d exp%d gold%d 背包%d",
             tostring(raw.version or 1), store.player.level, store.player.exp, store.player.gold, #store.inventory))
+    end)
+
+    -- 写入可恢复：临时档校验 + 旧档留 .bak + 主档损坏时能回退
+    checkAction("save atomic", function()
+        local Save = require("systems.save")
+        local f = "save_atomic_test.json"
+
+        local first = Save.write({ version = Save.VERSION, player = { level = 1, x = 0 } }, f)
+        if not first then error("首次写入失败") end
+        if love.filesystem.getInfo(f .. ".new") then error("临时档没有被清理") end
+
+        -- 第二版：上一版应留成 .bak
+        Save.write({ version = Save.VERSION, player = { level = 5, x = 1 } }, f)
+        if not love.filesystem.getInfo(f .. ".bak") then error("旧正式档没有备份成 .bak") end
+
+        -- 打坏主档，读取必须回退到 .bak（内容是第一版）
+        love.filesystem.write(f, "{ this is broken json")
+        local back = Save.read(f)
+        if type(back) ~= "table" then error("主档损坏后没有回退") end
+        if back.player.level ~= 1 then error("回退拿到的不是上一版）") end
+
+        love.filesystem.remove(f)
+        love.filesystem.remove(f .. ".bak")
     end)
 
     local failed = 0

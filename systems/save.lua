@@ -207,31 +207,86 @@ function Save.apply(data, store)
 end
 
 -- ===== 文件读写 =====
-function Save.read(filename)
-    filename = filename or Save.DEFAULT_FILE
+-- 写入策略（LÖVE 11 没有 rename，所以用「临时档 + 备份 + 回读校验」凑出可恢复的写入）：
+--   1. 序列化 -> 写 <file>.new
+--   2. 回读 .new，字节长度不对就放弃，正式档一个字节都不动
+--   3. 把现有正式档复制成 <file>.bak
+--   4. 写入正式档，再回读校验；不一致就保留 .bak 供下次回退
+local function readOne(filename)
     if not love.filesystem.getInfo(filename) then return nil end
 
     local content = love.filesystem.read(filename)
+    if not content then return nil end
+
     local decoded, _, err = json.decode(content)
     if type(decoded) ~= "table" then
-        print("[Save] 存档解析失败: " .. tostring(err))
+        print("[Save] 存档解析失败: " .. tostring(err) .. " (" .. filename .. ")")
         return nil
-    end
-
-    if decoded.version ~= Save.VERSION then
-        print(string.format("[Save] 读到旧版存档 v%s，按当前 schema 迁移", tostring(decoded.version or 1)))
     end
     return decoded
 end
 
+function Save.read(filename)
+    filename = filename or Save.DEFAULT_FILE
+
+    local data = readOne(filename)
+    if not data then
+        local backup = readOne(filename .. ".bak")
+        if backup then
+            print("[Save] 主档不可用，已回退到 " .. filename .. ".bak")
+            data = backup
+        end
+    end
+    if not data then return nil end
+
+    if data.version ~= Save.VERSION then
+        print(string.format("[Save] 读到旧版存档 v%s，按当前 schema 迁移", tostring(data.version or 1)))
+    end
+    return data
+end
+
 function Save.write(data, filename)
     filename = filename or Save.DEFAULT_FILE
+
     local ok, encoded = pcall(json.encode, data, { indent = true })
     if not ok then
         print("[Save] 序列化失败: " .. tostring(encoded))
         return false
     end
-    love.filesystem.write(filename, encoded)
+
+    local tmp = filename .. ".new"
+    if not love.filesystem.write(tmp, encoded) then
+        print("[Save] 写临时档失败: " .. tmp)
+        return false
+    end
+
+    -- 临时档自身校验：重新读出来必须和刚写的完全一致
+    local check = love.filesystem.read(tmp)
+    if check ~= encoded then
+        print("[Save] 临时档校验失败，放弃本次写入（正式档未动）")
+        love.filesystem.remove(tmp)
+        return false
+    end
+
+    -- 旧的正式档留一份 .bak
+    if love.filesystem.getInfo(filename) then
+        local prev = love.filesystem.read(filename)
+        if prev then love.filesystem.write(filename .. ".bak", prev) end
+    end
+
+    if not love.filesystem.write(filename, encoded) then
+        print("[Save] 写正式档失败，回退备份仍在: " .. filename .. ".bak")
+        love.filesystem.remove(tmp)
+        return false
+    end
+
+    love.filesystem.remove(tmp)
+
+    local back = love.filesystem.read(filename)
+    if back ~= encoded then
+        print("[Save] 正式档回读不一致，可用 " .. filename .. ".bak 回退")
+        return false
+    end
     return true
 end
 
