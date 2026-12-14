@@ -141,11 +141,11 @@ function Title.draw()
             love.graphics.printf(btn.text, bx, by + (bh - fontH) / 2, bw, "center")
         end
 
-        -- 4. 版本号
-        local version = "v0.1.4"
+        -- 4. 版本号（来自项目根的 VERSION 文件，不再写死在代码里）
+        local Version = require("core.version")
         love.graphics.setFont(App.fonts.small)
         love.graphics.setColor(0.7, 0.7, 0.7, 0.8)
-        love.graphics.print(version, w - 150, h - 30)
+        love.graphics.print(Version.display, w - 150, h - 30)
     end    
 end
 

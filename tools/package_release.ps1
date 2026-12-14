@@ -18,7 +18,13 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $OutDir) { $OutDir = Join-Path $ProjectRoot "build" }
-$buildName = Split-Path $ProjectRoot -Leaf
+
+# 版本号来自项目根的 VERSION 文件，产物命名沿用老习惯：firstgame_verX.Y.Z.exe
+$versionFile = Join-Path $ProjectRoot "VERSION"
+if (-not (Test-Path $versionFile)) { throw "缺 VERSION 文件（里面写版本号，例如 0.2.0）" }
+$version = (Get-Content $versionFile -Raw).Trim().Split("`n")[0].Trim()
+if (-not $version) { throw "VERSION 文件是空的" }
+$artifactName = "firstgame_ver$version"
 
 # 不进发行包的东西：开发工具、文档、构建产物、版本库
 $excludeNames = @(
@@ -72,7 +78,7 @@ if (-not (Test-Path (Join-Path $stage "core\dev_gate.lua"))) {
 }
 
 # 3. 压成 .love（.love 就是 zip，根目录直接是 main.lua）
-$lovePath = Join-Path $OutDir "$buildName.love"
+$lovePath = Join-Path $OutDir "$artifactName.love"
 if (Test-Path $lovePath) { Remove-Item $lovePath -Force }
 $zipPath = $lovePath + ".zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -89,7 +95,7 @@ Write-Host "[package] 生成 $lovePath ($sizeMb MB)"
 # 4. 可选：拼成独立 exe（沿用 E:\Programs\LOVE\build.bat 的老做法）
 if ($Exe) {
     if (-not (Test-Path $LoveExe)) { throw "love.exe 不在：$LoveExe" }
-    $exePath = Join-Path $OutDir "$buildName.exe"
+    $exePath = Join-Path $OutDir "$artifactName.exe"
     if (Test-Path $exePath) { Remove-Item $exePath -Force }
     $fs = [System.IO.File]::Create($exePath)
     foreach ($part in @($LoveExe, $lovePath)) {

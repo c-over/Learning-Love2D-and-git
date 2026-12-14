@@ -81,6 +81,8 @@ function love.load(args)
 
     love.keyboard.setTextInput(false)
 
+    print("[版本] " .. require("core.version").display)
+
     -- 资源：字体 / 音效 / 音乐，统一由 core.assets 装载
     Assets.load()
     App.fonts = Assets.fonts
