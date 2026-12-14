@@ -597,6 +597,41 @@ function SelfTest.run()
         love.filesystem.remove(f .. ".bak")
     end)
 
+    -- 商店内容必须完全来自 data/shop.json，且每个 id 都能在 items.json 里找到
+    checkAction("shop data", function()
+        local Merchant = require("merchant")
+        local ItemManager = require("ItemManager")
+        local json = require("dkjson")
+
+        local content = love.filesystem.read("data/shop.json")
+        if not content then error("缺 data/shop.json") end
+        local raw = json.decode(content)
+        local entries = raw and raw.default
+        if type(entries) ~= "table" then error("data/shop.json 里没有 default 商店") end
+
+        local shop = Merchant.list[1]
+        if not shop or not shop.items then error("商人没有商品表") end
+        if #shop.items ~= #entries then error("运行时商品表与数据文件条数不一致") end
+
+        for i, item in ipairs(shop.items) do
+            if not ItemManager.get(item.id) then error("商品 id 在 items.json 里不存在: " .. tostring(item.id)) end
+            if type(item.price) ~= "number" or item.price <= 0 then
+                error("商品价格非法: " .. tostring(item.id))
+            end
+            if item.stock ~= nil and (type(item.stock) ~= "number" or item.stock < 1) then
+                error("商品库存非法: " .. tostring(item.id))
+            end
+            if item.id ~= entries[i].id then error("商品顺序与数据文件不一致") end
+        end
+
+        -- 抽查一个有限库存商品（锚 id=4 库存 5）
+        local anchor
+        for _, item in ipairs(shop.items) do
+            if item.id == 4 then anchor = item end
+        end
+        if not anchor or anchor.stock ~= 5 then error("锚的库存没有按数据加载") end
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

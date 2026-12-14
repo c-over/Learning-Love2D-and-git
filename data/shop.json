@@ -1,0 +1,13 @@
+{
+  "default": [
+    { "id": 1, "price": 50 },
+    { "id": 2, "price": 120 },
+    { "id": 3, "price": 200 },
+    { "id": 4, "price": 300, "stock": 5 },
+    { "id": 6, "price": 100, "stock": 1 },
+    { "id": 7, "price": 200, "stock": 1 },
+    { "id": 8, "price": 150, "stock": 1 },
+    { "id": 10, "price": 10, "stock": 1 },
+    { "id": 11, "price": 10, "stock": 1 }
+  ]
+}

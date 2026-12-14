@@ -1,25 +1,44 @@
 local Core = require("core")
+local json = require("dkjson")
 
 local Merchant = {}
+
+-- ===== 商店内容来自 data/shop.json =====
+-- 之前商品 id / 价格 / 库存硬编码在这里，和 items.json 里的价格各说各话（同一个戒指
+-- 可能两处价不一样）。现在这里只留「这个商人在哪个城镇、叫什么」，卖什么由数据决定。
+local function loadShopData()
+    local content = love.filesystem.read("data/shop.json")
+    if not content then
+        print("[Merchant] 缺少 data/shop.json，商店为空")
+        return {}
+    end
+    local decoded, _, err = json.decode(content)
+    if type(decoded) ~= "table" then
+        print("[Merchant] data/shop.json 解析失败: " .. tostring(err))
+        return {}
+    end
+    return decoded
+end
+
+local SHOP_DATA = loadShopData()
+
+-- 商品表是运行态（买一次就减少库存），所以每次构造一份新表，不共享数据文件里的对象
+local function buildItems(shopId)
+    local list = {}
+    for _, entry in ipairs(SHOP_DATA[shopId] or {}) do
+        if entry.id then
+            table.insert(list, { id = entry.id, price = entry.price, stock = entry.stock })
+        end
+    end
+    return list
+end
 
 Merchant.list = {
     {
         x = 64, y = 32, w = 32, h = 32,
         name = "商人",
-        items = {
-            {id=1, price=50}, -- 生命药水
-            {id=2, price=120}, -- 魔力药水
-            {id=3, price=200},  -- 经验药水
-            -- === 有限耗材 (库存 > 1) ===
-            {id=4, price=300, stock=5}, -- 锚：只有5个
-
-            -- === 唯一装备 (库存 = 1) ===
-            {id=6, price=100, stock=1}, -- 铁头盔
-            {id=7, price=200, stock=1}, -- 铁胸甲
-            {id=8, price=150, stock=1}, -- 铁护腿
-            {id=10, price=10, stock=1}, --攻击戒指
-            {id=11, price=10, stock=1}, --守护戒指
-        }
+        shopId = "default",
+        items = buildItems("default"),
     }
 }
 

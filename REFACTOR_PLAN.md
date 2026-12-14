@@ -199,13 +199,35 @@ firstgame2/
 - 冒烟 23 → 26 项：`save schema`（派生字段不得进档、`_` 开头字段过滤、progress 只留基本类型、任务/背包白名单）、`save roundtrip`（写临时档读回、字段不丢、不碰正式档）、`real save migration`（用真实 `save.json` 迁移后与原值逐项比对）。
 - 已有存档已从 v1 迁移到 v2（迁移前备份在 `%TEMP%\save_v1_backup.json`）。验证方式：检出 `4602d0e` 旧代码 + 同一份 v1 存档跑 `--shots`，`02_game_hud.png` 与新代码逐像素同景——出生点与地形没有因为迁移而改变。
 
+### 2026-12-14：P4 第二步（存档写入可恢复）
+
+`Save.write` 不再是「直接覆盖 save.json」：
+
+1. 序列化后写 `<file>.new`，立刻回读，字节不一致就放弃，正式档一个字节都不动；
+2. 把现有正式档复制成 `<file>.bak`；
+3. 写正式档并回读校验；
+4. `Save.read` 在主档不存在/解析失败时自动回退到 `.bak`。
+
+LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 + 保留上一版 + 读时回退」已经能覆盖断电/写一半的情况。冒烟 26 → 27（`save atomic`：故意写坏主档，读取必须回到上一版）。
+
+### 2026-12-14：P4 第三步（商店内容外置）
+
+商品表原来硬编码在 `merchant.lua` 里（id/价格/库存三列手写），和 `data/items.json` 的价格各说各话（同一个戒指 item 标 300、商店卖 10）。
+
+- 新增 `data/shop.json`：按商店 id 分组，条目只有 `id / price / stock`；`stock` 缺省表示无限量。
+- `merchant.lua` 只留「这个商人叫什么、站哪、用哪个商店 id」，商品在加载时从数据文件构造一份运行态表（买一次减一次库存，不污染数据文件对象）。
+- 顺手清掉 `Merchant.checkCollision` 里已经无用的第二个参数（上一轮遗留）。
+- 冒烟 27 → 28：`shop data`（运行时商品表条数/顺序必须与数据文件一致、每个 id 都能在 items.json 找到、价格为正、库存为正数、锚的库存 5 按数据加载）。
+- 截图 `09b_shop_buy.png` 与改动前一致：9 件商品、$50/$120/$200/$300、剩余 5 / 剩余 1 角标全对。
+
 ### 遗留（下一步）
 
-1. 存档写入不是原子的（直接覆盖 `save.json`），断电/崩溃可能留下半截文件。下一步改成「写 `save.tmp` 再替换」。
-2. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
-3. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
-4. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过。
-5. P4 的下一件：把 `data/items.json` / `recipes.json` / `magic.json` / `story.json` 变成唯一内容来源，`ItemManager`/`Crafting`/`MagicManager` 只做索引。
+1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
+2. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
+3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过。
+4. 数据驱动还有两块没搬：怪物（`monster.lua` 里硬编码血量/攻击/掉落）、建筑（`data/structures.lua` 是 Lua 而不是 JSON）。`ItemManager` 的 `onUse: "addHP:50"` 字符串解析也比较脆，后续可换成显式的效果表。
+5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通那条任务线做垂直切片）。
+
 
 
 
