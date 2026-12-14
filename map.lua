@@ -1,5 +1,4 @@
 local Map = {}
-local Debug = nil 
 
 -- === 配置 ===
 Map.chunkSize = 64
@@ -193,8 +192,7 @@ end
 
 -- === 绘制函数 ===
 function Map.draw(camX, camY)
-    if not Debug then Debug = require("debug_utils") end
-    
+    local w, h = love.graphics.getDimensions()
     local w, h = love.graphics.getDimensions()
     local tileSize = Map.tileSize
     

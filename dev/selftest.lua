@@ -57,10 +57,9 @@ function SelfTest.run()
     end)
 
     check("asset_viewer", function()
-        require("AssetViewer").load()
+        require("dev.asset_viewer").load()
     end)
 
-    check("creative_menu")
     check("gameover")
 
     -- 暂停菜单六个标签页逐个绘制（拆分面板后的回归）
@@ -799,6 +798,24 @@ function SelfTest.run()
 
         Player.data.hp = Player.data.maxHp
         Player.data.gold = gold
+    end)
+
+    -- 开发开关：源码目录下为开；关掉时不得 require 任何 dev.* 模块（模拟发行包）
+    checkAction("dev gate", function()
+        local DevGate = require("core.dev_gate")
+        if not DevGate.enabled then error("源码目录下 dev 开关应当是开着的") end
+        if not DevGate.require("dev.asset_viewer") then error("开着的时候应当能 require") end
+
+        local oldAvailable, oldEnabled = DevGate.available, DevGate.enabled
+        DevGate.available, DevGate.enabled = false, false
+        local ok = pcall(function()
+            if DevGate.require("dev.asset_viewer") ~= nil then error("关闭时不该 require dev 模块") end
+            local enabledOk = DevGate.enable("test")
+            if enabledOk then error("包内无 dev 文件时不该能打开开关") end
+        end)
+        DevGate.available, DevGate.enabled = oldAvailable, oldEnabled
+        if not ok then error("关闭状态下的 gate 行为不对") end
+        if not DevGate.require("dev.asset_viewer") then error("恢复后应当又能 require") end
     end)
 
     local failed = 0

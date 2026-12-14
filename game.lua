@@ -185,7 +185,7 @@ function Game.keypressed(key)
 
         -- Tab / E：打开素材库（充当创造模式背包）
         if key == "tab" or key == "e" then
-            local AssetViewer = require("AssetViewer")
+            local AssetViewer = require("dev.asset_viewer")
             AssetViewer.load()
             AssetViewer.currentMode = "tiles"
             App.switchTo("asset_viewer")

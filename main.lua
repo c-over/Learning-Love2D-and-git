@@ -6,6 +6,7 @@ local App     = require("core.app")
 local Assets  = require("core.assets")
 local Coords = require("ui.coords")
 local Config  = require("config")
+local DevGate = require("core.dev_gate")
 
 local Player        = require("player")
 local Inventory     = require("inventory")
@@ -19,7 +20,9 @@ local EffectManager = require("EffectManager")
 local StoryManager  = require("StoryManager")
 local Settings      = require("settings")
 
-local DebugOverlay  = require("dev.debug_overlay")
+-- 开发工具：发行包里 DevGate.enabled 为 false，下面这些全是 nil，一行都不会被 require
+local DebugOverlay = DevGate.require("dev.debug_overlay")
+local Shots        = DevGate.require("dev.shots")
 
 -- 场景清单：名字 -> 场景对象（名字沿用旧代号，避免改动散落各处的跳转）
 local SCENES = {
@@ -30,9 +33,11 @@ local SCENES = {
     menu           = require("scenes.pause"),
     settings       = require("scenes.settings"),
     gameover       = require("scenes.gameover"),
-    asset_viewer   = require("scenes.asset_viewer"),
-    creative_menu  = require("scenes.creative"),
 }
+-- 素材查看器是纯开发工具，只在开发状态下挂进场景表
+if DevGate.enabled then
+    SCENES.asset_viewer = require("dev.scene_asset_viewer")
+end
 
 -- 开发用冒烟测试：`love . --smoke` 会逐个切换场景、跑若干帧并退出，
 -- 适合重构后快速回归（正常游玩不受影响）。
@@ -44,13 +49,24 @@ local function hasFlag(args, flag)
     return false
 end
 
-local Shots = require("dev.shots")
-
 function love.load(args)
     local smoke = hasFlag(args, "--smoke")
     local shots = hasFlag(args, "--shots")
     local savecheck = hasFlag(args, "--savecheck")
-    if smoke or shots then
+    local forceDev = hasFlag(args, "--dev")
+
+    -- 打包后的发行版本里没有 dev/，DevGate 自动是关的；命令行开关只在有 dev 文件时生效
+    if (smoke or shots or savecheck or forceDev) and not DevGate.enabled then
+        DevGate.enable("命令行参数")
+    end
+    if not DevGate.enabled then
+        -- 原来失败是"会崩"，现在明确说清楚并继续按发行版本跑
+        local ignored = ""
+        if smoke or shots or savecheck or forceDev then
+            ignored = "（--smoke/--shots/--savecheck 已忽略）"
+        end
+        print("[DEV] 包内无开发工具，按发行版本启动" .. ignored)
+    elseif smoke or shots then
         -- 测试模式不落盘：避免冒烟/截图改掉真实存档
         Config.saveEnabled = false
     end
@@ -93,18 +109,19 @@ function love.load(args)
     App.addGlobalUpdate(Player.updateBuffs)
 
     -- 场景之上的公共图层：调试面板 → 飘字（顺序与旧 main 一致）
-    App.addDrawHook(DebugOverlay.draw)
+    if DebugOverlay then
+        App.addDrawHook(DebugOverlay.draw)
+        -- 调试工具需要拦截鼠标点击时先经过它
+        App.mouseGuard = DebugOverlay.mousepressed
+    end
     App.addDrawHook(Floats.draw)
-
-    -- 调试工具需要拦截鼠标点击时先经过它
-    App.mouseGuard = DebugOverlay.mousepressed
 
     App.switchTo("title")
     App.fadeIn(1.5)
 
-    if smoke then
+    if smoke and DevGate.enabled then
         require("dev.selftest").run()
-    elseif shots then
+    elseif shots and DevGate.enabled then
         Shots.start()
     elseif savecheck then
         -- --savecheck：读真实存档 -> 按当前 schema 重写一遍 -> 退出（用于升级存档格式）
@@ -116,12 +133,12 @@ end
 
 function love.update(dt)
     App.update(dt)
-    Shots.onUpdate()
+    if Shots then Shots.onUpdate() end
 end
 
 function love.draw()
     App.draw()
-    Shots.onDraw()
+    if Shots then Shots.onDraw() end
 end
 
 function love.resize(w, h)
@@ -129,20 +146,22 @@ function love.resize(w, h)
 end
 
 function love.keypressed(key)
-    -- 开发快捷键先于场景处理
-    if key == "f3" then
-        print("Debug Mode: " .. tostring(App.toggleDebug()))
-        return
-    end
-    if key == "f4" then
-        local enabled = App.toggleCreative()
-        if enabled then
-            require("CreativeManager").init() -- 创造模式所需资源
-            print(">>> 创造模式开启 <<<")
-        else
-            print(">>> 创造模式关闭 <<<")
+    -- 开发快捷键只在开发状态下存在；发行版本按 F3/F4 不会有任何反应
+    if DevGate.enabled then
+        if key == "f3" then
+            print("Debug Mode: " .. tostring(App.toggleDebug()))
+            return
         end
-        return
+        if key == "f4" then
+            local enabled = App.toggleCreative()
+            if enabled then
+                require("CreativeManager").init() -- 创造模式所需资源
+                print(">>> 创造模式开启 <<<")
+            else
+                print(">>> 创造模式关闭 <<<")
+            end
+            return
+        end
     end
 
     App.keypressed(key)

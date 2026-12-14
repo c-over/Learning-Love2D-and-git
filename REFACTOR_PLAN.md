@@ -257,13 +257,25 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 冒烟 31 → 32：`item effects`（解析成一条 `addHP:50`、`get()` 不得污染 `onUse`、满血使用必须失败、掉血后回血 50 且不超上限、无返回值的 `addGold` 也算成功、`dealDamage` 必须报未实现、未注册效果名不被承认）。
 - `04_menu_item.png` 与改动前一致（17 种物品图标/数量角标正常）。
 
+### 2026-12-14：P5（把开发工具从发行路径摘出去）
+
+之前 `main.lua` 无条件 `require("dev.debug_overlay")`、无条件注册 `asset_viewer` 场景、无条件挂 F3/F4，`AssetViewer.lua`(712) 和 `debug_utils.lua`(318) 还躺在项目根目录——打包出来玩家按 F3 就能看传送/加钱面板。
+
+- 新增 `core/dev_gate.lua`：唯一开关。判据只有一条——**包内有没有 `dev/selftest.lua`**。源码目录跑 → 有 → 开发状态；`.love`/打包 exe（打包时排除 `dev/`）→ 没有 → 发行状态。`--dev/--smoke/--shots/--savecheck` 只能在"有 dev 文件"的前提下强制开，缺文件时会明说并按发行版本启动，而不是崩。
+- 模块归位：`AssetViewer.lua` → `dev/asset_viewer.lua`，`debug_utils.lua` → `dev/debug_panel.lua`，`scenes/asset_viewer.lua` → `dev/scene_asset_viewer.lua`；`main.lua` 改用 `DevGate.require()`，返回值可能是 `nil`，所有挂载点（绘制钩子、鼠标守卫、Shots 的 update/draw）都按"有没有"处理。
+- 删死代码：`creative_menu` 场景没有任何地方 `switchTo` 过，`CreativeMenu.lua`(122) + `scenes/creative.lua` 一起删除（创造模式实际走的是 AssetViewer 素材库 + `world/creative_tools`，那部分保留）。
+- 顺手清掉 `map.lua` 的一处跨界依赖：`Map.draw` 里每帧 `require("debug_utils")` 但拿到的 `Debug` 从未被使用，连同文件头的 `local Debug` 一起删掉——世界层不再认识调试面板。
+- F3（调试面板）/ F4（创造模式）只在开发状态存在；发行版本按了没反应，也不会加载对应模块。
+- 新增 `tools/package_release.ps1`：拷到临时目录时按排除清单过滤（`dev/`、`tools/`、`build/`、`Project_Code_Dump.txt`、`REFACTOR_PLAN.md`、`context.py`、`*.zip/.love/.exe/.bak/.new`），**打包前先断言 `dev/` 没混进去、`core/dev_gate.lua` 在**，然后压成 `.love`；`-Exe` 时再按 `E:\Programs\LOVE\build.bat` 的老办法拼成独立 exe。
+- 验证：冒烟 32/32（新增 `dev gate`：源码目录下必须是开、手动关掉后 `require` 必须返回 nil、缺文件时不允许打开开关、恢复后可用）；`--shots` 20 张照常出；发行包 165 个条目、`dev/` 条目 0、`scenes/asset_viewer*` 0；`.love` 直接跑起来 `MainWindowTitle == "My RPG Game"`，stderr 空。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
-2. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
-3. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`pickup.lua` 没盘过。
-4. 数据驱动还剩：`combat.lua` 里 `level*20` / `level*5` 的战斗奖励兜底（数据里已有 `reward`，兜底可以先留着，等有第二种掉落再收）。
-5. P4 收尾后进 P5（把 `dev/` 工具从发行路径里摘出去），再进 P6（打通任务线做垂直切片）。
+2. 世界层还剩 `map.lua`（地形生成 190 行 + 绘制 90 行混在一个文件）、`core.lua`（旧工具函数堆）、`pickup.lua` 没盘过。
+3. `combat.lua` 里 `level*20` / `level*5` 的战斗奖励兜底保留（数据里已有 `reward`，等有第二种掉落规则再收）。
+4. 发行包验证目前止于"能启动 + 无 dev 条目"；如果要做真正的手感回归，需要人工在 `.love` 里点一遍标题→游戏→战斗。
+5. 下一步 P6：打通任务线做垂直切片（接任务 → 北上打 BOSS → 交任务 → 结局），顺便把 `StoryManager` 的剧情变量从 `Player.data.progress` 里挪到独立状态。
 
 
 

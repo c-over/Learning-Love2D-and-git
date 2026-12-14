@@ -5,7 +5,7 @@ local App = require("core.app")
 local Game = require("game")
 local Player = require("player")
 local Camera = require("world.camera")
-local Debug = require("debug_utils")
+local Debug = require("dev.debug_panel")
 
 local DebugOverlay = {}
 

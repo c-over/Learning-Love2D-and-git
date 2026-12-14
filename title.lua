@@ -59,7 +59,7 @@ local function refreshButtonList()
             -- [修改] 按钮文字和回调
             text = "素材/资产查看器",
             onClick = function()
-                local AssetViewer = require("AssetViewer")
+                local AssetViewer = require("dev.asset_viewer")
                 AssetViewer.load() -- 加载资源
                 App.switchTo("asset_viewer")
             end

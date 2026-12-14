@@ -1,6 +1,7 @@
--- scenes/asset_viewer.lua
--- 开发用素材查看器。数据装载仍由调用方（title / game）负责，此处只做输入与绘制转发。
-local AssetViewer = require("AssetViewer")
+-- dev/scene_asset_viewer.lua
+-- 开发用素材查看器的场景适配器（跟着 dev/ 一起不进发行包）。
+-- 数据装载仍由调用方（title / game）负责，此处只做输入与绘制转发。
+local AssetViewer = require("dev.asset_viewer")
 local Scene = require("core.scene")
 
 return Scene.new("asset_viewer", {
