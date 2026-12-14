@@ -4,6 +4,7 @@
 local App = require("core.app")
 local Game = require("game")
 local Player = require("player")
+local Camera = require("world.camera")
 local Debug = require("debug_utils")
 
 local DebugOverlay = {}
@@ -12,9 +13,8 @@ function DebugOverlay.draw()
     if not App.flags.debug then return end
 
     if App.scene == "game" and Game.player then
+        local camX, camY = Camera.current()
         local w, h = love.graphics.getDimensions()
-        local camX = Game.player.x - w / 2
-        local camY = Game.player.y - h / 2
         Debug.drawMapGrid(camX, camY, Game.tileSize or 32, w, h)
         Debug.drawEntityHitbox(Game.player, camX, camY)
     end

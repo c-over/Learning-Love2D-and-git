@@ -192,7 +192,7 @@ local function getGroundType(nx, ny)
 end
 
 -- === 绘制函数 ===
-function Map.draw(Game, camX, camY)
+function Map.draw(camX, camY)
     if not Debug then Debug = require("debug_utils") end
     
     local w, h = love.graphics.getDimensions()

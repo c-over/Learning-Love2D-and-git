@@ -32,9 +32,9 @@ function Merchant.draw(camX, camY)
     end
 end
 
-function Merchant.checkCollision(player, _) -- 第二个参数不再需要 aabbOverlap
-    for i, npc in ipairs(Merchant.list) do
-        -- 判定距离 < 50 像素即可交互
+-- 判定距离 < 60 像素即可交互
+function Merchant.checkCollision(player)
+    for _, npc in ipairs(Merchant.list) do
         if npc.x and Core.getDistance(player, npc) < 60 then
             return npc
         end

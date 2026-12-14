@@ -388,6 +388,84 @@ function SelfTest.run()
         App.draw()
     end)
 
+    -- 世界层：摄像机往返 + 挖掘链路（真实掉落 + 改地形）
+    checkAction("world camera + mining", function()
+        local App = require("core.app")
+        local Game = require("game")
+        local Map = require("map")
+        local Camera = require("world.camera")
+        local Mining = require("systems.mining")
+        local Pickup = require("pickup")
+
+        App.switchTo("game")
+        for _ = 1, 4 do App.update(1 / 60) end
+        App.draw()
+
+        Camera.follow(Game.player)
+        local w, h = love.graphics.getDimensions()
+        local wx, wy = Camera.toWorld(w / 2, h / 2)
+        if math.abs(wx - Game.player.x) > 0.5 or math.abs(wy - Game.player.y) > 0.5 then
+            error("摄像机屏幕中心没有落回玩家身上")
+        end
+
+        local ts = Game.tileSize
+        local gx = math.floor(Game.player.x / ts) + 2
+        local gy = math.floor(Game.player.y / ts)
+        Map.setTile(gx, gy, "tree")
+
+        local sx, sy = Camera.toScreen(gx * ts + ts / 2, gy * ts + ts / 2)
+        love.mouse.setPosition(sx, sy)
+
+        local beforePickups = #Pickup.list
+        Mining.update(3.0, {
+            player = Game.player, camera = Camera, tileSize = ts, map = Map,
+            toolEfficiency = function() return 1 end, mouseDown = true,
+        })
+        love.mouse.setPosition(0, 0)
+
+        if Map.getTile(gx, gy) ~= "grass" then error("挖穿后格子没有变成草地") end
+        if #Pickup.list <= beforePickups then error("挖树没有产出掉落物") end
+    end)
+
+    -- 世界层：创造模式画笔 / 吸管 / 橡皮
+    checkAction("creative paint", function()
+        local App = require("core.app")
+        local Game = require("game")
+        local Map = require("map")
+        local Camera = require("world.camera")
+        local CM = require("CreativeManager")
+        local CT = require("world.creative_tools")
+
+        local ts = Game.tileSize
+        local gx = math.floor(Game.player.x / ts) + 2
+        local gy = math.floor(Game.player.y / ts) + 3
+        Map.setTile(gx, gy, "grass")
+
+        local sx, sy = Camera.toScreen(gx * ts + ts / 2, gy * ts + ts / 2)
+        love.mouse.setPosition(sx, sy)
+
+        App.flags.creative = true
+        CM.selectedTile = "tree"
+
+        local ctx = { player = Game.player, camera = Camera, tileSize = ts }
+        ctx.mouse = { [1] = true }
+        CT.update(ctx)
+        if Map.getTile(gx, gy) ~= "tree" then error("画笔没把格子画成 tree") end
+
+        CM.selectedTile = nil
+        ctx.mouse = { [3] = true }
+        CT.update(ctx)
+        if CM.selectedTile ~= "tree" then error("吸管没吸到 tree") end
+
+        ctx.mouse = { [2] = true }
+        CT.update(ctx)
+        if Map.getTile(gx, gy) ~= "water" then error("橡皮没把格子擦成 water") end
+
+        Map.setTile(gx, gy, "grass")
+        love.mouse.setPosition(0, 0)
+        App.flags.creative = false
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

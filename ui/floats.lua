@@ -3,6 +3,7 @@
 -- 坐标含义随场景变化：game/battle 下是世界坐标（跟着摄像机），其余场景按虚拟屏幕坐标解释。
 local App = require("core.app")
 local Coords = require("ui.coords")
+local Camera = require("world.camera")
 
 local Floats = {}
 
@@ -32,12 +33,7 @@ end
 local function cameraOffset()
     local useCamera = (App.scene == "game" or App.scene == "battle")
     if not useCamera then return nil end
-
-    local Game = package.loaded["game"]
-    if not (Game and Game.player) then return nil end
-
-    local w, h = love.graphics.getDimensions()
-    return Game.player.x - w / 2, Game.player.y - h / 2
+    return Camera.current()
 end
 
 function Floats.draw()

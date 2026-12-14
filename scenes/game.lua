@@ -17,7 +17,4 @@ return Scene.new("game", {
     mousepressed = function(x, y, button)
         return Game.mousepressed(x, y, button)
     end,
-    mousemoved = function(x, y)
-        Game.mousemoved(x, y)
-    end,
 })

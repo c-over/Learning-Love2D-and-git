@@ -61,6 +61,22 @@ function Shots.start()
             end,
         },
         {
+            scene = "game", file = "02c_game_mining.png",
+            setup = function() require("ui.floats").clear() end, -- 清掉上一屏残留的飘字
+            -- 挖掘逻辑在鼠标没按下时会自己复位，所以每帧 update 后再摆一次姿势
+            pose = function()
+                local Game = require("game")
+                local Mining = require("systems.mining")
+                if Game.player then
+                    local ts = Game.tileSize
+                    Mining.state.active = true
+                    Mining.state.timer = 0.9
+                    Mining.state.targetGx = math.floor(Game.player.x / ts)
+                    Mining.state.targetGy = math.floor(Game.player.y / ts) - 2
+                end
+            end,
+        },
+        {
             scene = "menu", file = "03_menu_equip.png",
             setup = function() PauseMenu.activeTab = "equip" end,
         },
@@ -165,9 +181,16 @@ function Shots.onDraw()
     Shots.shotPending = true
 end
 
--- 每帧（love.update 内）调用：截图请求已发出，推进到下一屏
+-- 每帧（love.update 内）调用：先让当前这一屏「摆姿势」，再判断是否该推进
 function Shots.onUpdate()
-    if not Shots.active or not Shots.shotPending then return end
+    if not Shots.active then return end
+
+    local entry = Shots.queue[Shots.index]
+    -- pose：在 update 之后、draw 之前强行摆出某个状态（例如挖掘进度条，
+    -- 真实逻辑会因为鼠标没按下而立刻复位，截图里就看不到）
+    if entry and entry.pose then entry.pose() end
+
+    if not Shots.shotPending then return end
     Shots.shotPending = false
     Shots.next()
 end

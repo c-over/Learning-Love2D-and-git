@@ -164,12 +164,32 @@ firstgame2/
 - 冒烟测试 19 → 21 项：`hotbar input`（数字键 1 与点击第 1 格必须都生效、`isHovering` 随鼠标进出切换——`game.lua` 靠它避免"点 UI 却触发挖矿"）、`creative hud`（创造模式走另一套素材快捷栏，单独跑一遍绘制）。
 - `02b_game_float.png` 验证飘字仍跟着玩家（摄像机）走，`02_game_hud.png` 与改动前一致。
 
+### 2026-12-14：P3 第六步（大地图控制层拆开）
+
+`game.lua`(444) 是最后一坨：装配世界 + 每帧更新 + 摄像机 + 绘制顺序 + 挖掘 + 创造模式编辑 + 按键分叉，全挤在四个函数里，而且摄像机 `player - 窗口/2` 这段公式在 5 处重复。
+
+- 新增 `world/camera.lua`（41）—— 世界摄像机的唯一实现：`follow(player)`、`current()`（给只画不更新的调用方兜底）、`toWorld/toScreen/screenToTile`。注意世界层刻意用真实窗口像素，UI 层才是虚拟 800×600。
+- 新增 `systems/mining.lua`（94）—— 持续挖掘状态机：目标格、计时、工具效率、进度条绘制。掉落/改地形通过 `onMine` 回调交给调用方，所以它不认识 `Pickup` 也不认识 `Map` 的具体用法；`ctx.mouseDown` 可覆盖真实鼠标状态，方便测试。
+- 新增 `world/creative_tools.lua`（85）—— 创造模式的地图编辑工具（画笔/橡皮/吸管/Shift 框选导出），带 `hasPendingState/cancel` 供 ESC 清理。
+- `game.lua` 从 444 行降到 250 行，只留：`load`（种子→建筑→出生点→动画重建→商人摆放→BOSS）、`update`（摄像机/移动/实体/碰撞→战斗/挖掘或创造工具/商人检测）、`draw`（按层序画）、`keypressed`（创造与生存两条分叉）。
+- 顺手修掉的真问题：
+  1. **创造模式左键同时触发了挖掘**：两套逻辑都在 update 里跑，画地形的同时还会把附近的树/石头挖掉。现在创造模式与挖掘互斥。
+  2. **摄像机公式 5 份拷贝**：`color floats`、调试层、挖掘、创造工具、绘制各算一遍，现在统一走 `Camera.follow`；飘字和 F3 调试层都用 `Camera.current()`。
+  3. `Map.draw(Game, camX, camY)` 的 `Game` 参数从未使用 → 改回 `Map.draw(camX, camY)`。
+  4. `Merchant.checkCollision(player, aabbOverlap)` 传的是未定义的全局 `aabbOverlap`（函数体根本不用它）→ 删掉该参数。
+  5. 删掉死代码：`dropWood`（与 `triggerDrop` 重复）、`counter`、`menuHeight`、模块级 `w/h`、`Game.keys`、`Game.mousemoved`（`Player.mousemoved` 根本不存在，调用必崩但从未被触发）。
+  6. `PlayerAnimation.draw(..., isMoving)` 之前读到的是未定义全局（该参数当前不被使用，属顺手修正）。
+- `dev/shots.lua` 新增 `pose` 钩子：某些状态（如挖掘进度条）真实逻辑会因鼠标没按下而立刻复位，截图要在 update 之后、draw 之前强行摆姿势才能拍到。
+- 冒烟测试 21 → 23 项：`world camera + mining`（屏幕中心→玩家坐标往返、真实挖一棵树后地形变草地且产出掉落物）、`creative paint`（画笔→吸管→橡皮三连，验证画与点落在同一格）。
+- 截图新增 `02c_game_mining.png`（进度条画在目标格上方、60% 黄色填充）；`02_game_hud.png` 与改动前一致。
+
 ### 遗留（下一步）
 
-1. 存档 schema 仍是直接序列化运行态（`config.lua` 的 `cleanDataForSave` 是权宜之计）。
+1. 存档 schema 仍是直接序列化运行态（`config.lua` 的 `cleanDataForSave` 是权宜之计）——这是 P4 的第一件事。
 2. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 3. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
-4. `map.lua`/`core.lua`/`monster.lua` 等世界层还没盘过：`game.lua` 仍有 400+ 行混合「输入 + 挖掘 + 浇水 + NPC 检查」。
+4. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过；`monster`/`pickup` 仍直接 require 各系统，调用靠 `Core` 传参。
+
 
 
 
