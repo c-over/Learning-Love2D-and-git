@@ -14,6 +14,8 @@ local function defaultData()
             progress = {}, quests = {}, equipment = {}, buffs = {},
         },
         inventory = {},
+        anchors = {},   -- 传送锚点 {x,y}（systems/teleport.lua 管）
+        visited = {},   -- 已探索地块 "cx,cy"（systems/exploration.lua 管）
     }
 end
 
@@ -32,6 +34,8 @@ function Config.save()
         player = Config.data.player,
         inventory = Config.data.inventory,
         settings = Config.data.settings,
+        anchors = Config.data.anchors,
+        visited = Config.data.visited,
     }))
 end
 
@@ -45,6 +49,8 @@ function Config.load()
     print("[Config] Save loaded successfully.")
     Save.apply(data, Config.data)
     Config.data.inventory = Config.data.inventory or {}
+    Config.data.anchors = Config.data.anchors or {}
+    Config.data.visited = Config.data.visited or {}
 end
 
 -- ===== 接口 =====

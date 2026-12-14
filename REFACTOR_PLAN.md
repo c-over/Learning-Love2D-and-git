@@ -310,6 +310,20 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - 冒烟：`creative hud` / `creative paint` 两条换成 `asset viewer map mode`（点侧栏第 4 项必须真的切到 map 页并跑帧绘制）与 `map editor tools`（切片归一、左键画 sand、中键吸管、右键擦成水、框选坐标归一、蓝图文本含原点与 `"sand"`、文件真的落到 `blueprints/`），仍是 35 项全过。
 - 截图：`--shots` 增加 `12_asset_tiles.png` / `12b_map_editor.png`（共 20 张），肉眼确认顶栏排字不再互相压、格子网可见、框选与光标位置正确。
 
+### 2026-12-14：地图传送魔法（P9）
+
+目标是给玩家一个「回得去」的能力，同时把调试面板里那个只对开发者有用的传送页并进来。三种入口（`M` 键、技能页的传送术、使用锚点水晶放锚点）走同一套判定，规则全在 `systems/`，界面只负责画和收点击。
+
+- `data/magic.json` 加 `"6"` 传送术（`type:"teleport"`、`mp:15`、`level:2`、`menuUsable`、图标 1080）。`MagicManager` 新增 `get(id)`，`cast` 遇到 teleport 不直接施放，回一句「请在地图上选择落点」——传送必须带坐标，交给界面决定。
+- `data/items.json` 加 `"21"` 锚点水晶（`category:"tool"`、`usable/posable`、`onUse:"placeAnchor"`）；`data/recipes.json` 加配方：木材 ×4 + 石头 ×3。背包子标签随之多一个「工具」。
+- `data/story.json` 加 `ui.map.*` 一组文案（标题、锚点计数、提示、失败原因、传送成功），地图界面不写死中文。
+- 新增 `systems/exploration.lua`：以 8×8 格（约 256px）为一块记录「去过」。`Config.data.visited` 存 `"cx,cy"` 字符串；`markCell/markPixel/revealAround` 三个写入点，`isTileVisited` 供地图查询。存档因此从 v2 升到 v3（多 `visited`、`anchors`）。
+- 新增 `systems/teleport.lua`：容量规则集中在 `BASE_ANCHORS=1`、`LEVEL_PER_ANCHOR=3`、`MAX_ANCHORS=8`（1 级 1 个、4 级 2 个、封顶 8）；`canPlace` 满了会说「升到 N 级可再解锁一个」；`teleportTo` 的顺序是 判蓝 → `Core.findSpawnPoint` 找安全格 → 扣蓝 → 移动 → 揭开周围 → 存盘。出生点第一次进图就写进 `Config.setRespawn`，从此 `spawn()` 有值。
+- 新增 `ui/world_map.lua` + `scenes/map.lua`：面板 `{44,56,712,500}`，内区留出顶栏（锚点 n/N、MP）与底部提示；缩放档 4/6/8/12/16 默认 8px/格，8 格网格线让雾按块显示；标记只画出生点（绿菱）、锚点（青水晶 + 编号）、玩家（白圈）。`resolveClick` 把「点锚点 / 点出生点 / 调试任意点 / 没去过」的优先级收在一处，`mousepressed` 只做转发；右键拖拽平移、滚轮以视口中心缩放、`M`/`ESC` 关闭。为了让冒烟能验，暴露 `screenOfTile`。
+- `game.lua` 的 `m` 键改为 `App.switchTo("map")`；`ui/pause/skill.lua` 里 `type=="teleport"` 的条目点击直接开地图，右侧显示青色「打开地图」；`systems/item_effects.lua` 注册 `placeAnchor`（走 `Teleport.placeAnchor`，坐标从目标物取）。
+- `dev/debug_panel.lua` 删掉第三页「传送」（按钮表、按建筑跳转、`Debug.teleportToBoss` 一并移除），只留「功能」「剧情」两页；注释写明传送已并入 M 地图，调试模式下地图全图可见且点击不扣蓝。
+- 验证：冒烟 40/40（新增 `teleport anchors`、`teleport mp`、`exploration fog`、`world map teleport`，`save schema` 补 anchors/visited 断言）；截图加 `13_map_teleport.png` / `13b_map_debug.png`（共 22 张）。调优过程：雾最初只露出一小块，`revealAround` 半径 1→2、截图脚本沿路 `markPixel` 模拟走过；调试页截图被调试面板挡住，setup 里关掉 `showUI`；默认缩放 6→8 才看得清锚点与出生点。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。

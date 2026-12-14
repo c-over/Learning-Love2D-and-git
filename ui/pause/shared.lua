@@ -26,8 +26,8 @@ S.navButtons = {
     { key = "exit",   text = "返回标题" },
 }
 
-S.itemTabs = { "全部", "药水", "素材", "关键物品" }
-S.itemCategories = { nil, "potion", "material", "key_item" }
+S.itemTabs = { "全部", "药水", "素材", "工具", "关键物品" }
+S.itemCategories = { nil, "potion", "material", "tool", "key_item" }
 S.equipmentSlots = {
     { key = "main_hand",  name = "主手" }, { key = "off_hand",  name = "副手" },
     { key = "head",       name = "头部" }, { key = "body",      name = "身体" },

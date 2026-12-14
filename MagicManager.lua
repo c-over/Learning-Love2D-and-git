@@ -43,7 +43,12 @@ function MagicManager.getIcon(id)
     return img, quad
 end
 
--- 3. 获取玩家当前解锁的所有魔法
+-- 3. 按 id 取定义（传送等系统要读 mp/level，不该各自写死）
+function MagicManager.get(id)
+    return definitions[tonumber(id) or id]
+end
+
+-- 4. 获取玩家当前解锁的所有魔法
 function MagicManager.getPlayerSpells()
     local list = {}
     local pLevel = Player.data.level or 1
@@ -69,7 +74,10 @@ function MagicManager.cast(spellId, target)
     if Player.data.mp < def.mp then return false, "法力不足" end
     
     -- 执行效果
-    if def.type == "heal" then
+    if def.type == "teleport" then
+        -- 传送要选点，扣蓝交给 systems/teleport.lua，这里只说明入口
+        return false, "请在地图上选择落点"
+    elseif def.type == "heal" then
         if target.hp >= target.maxHp then return false, "生命值已满" end
         target.hp = math.min(target.hp + def.power, target.maxHp)
         Player.data.mp = Player.data.mp - def.mp

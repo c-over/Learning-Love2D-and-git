@@ -6,7 +6,7 @@ local json = require("dkjson")
 
 local Save = {}
 
-Save.VERSION = 2
+Save.VERSION = 3
 Save.DEFAULT_FILE = "save.json"
 
 -- ===== 存档字段表 =====
@@ -97,6 +97,8 @@ function Save.collect(runtime)
         },
         player = {},
         inventory = {},
+        anchors = {},
+        visited = {},
     }
 
     for key, kind in pairs(PLAYER_FIELDS) do
@@ -142,6 +144,22 @@ function Save.collect(runtime)
                     equipSlot = item.equipSlot,
                 })
             end
+        end
+    end
+
+    -- 传送锚点：只留坐标（名字之类是运行态）
+    if type(runtime.anchors) == "table" then
+        for _, a in ipairs(runtime.anchors) do
+            if type(a) == "table" and isFiniteNumber(a.x) and isFiniteNumber(a.y) then
+                table.insert(out.anchors, { x = a.x, y = a.y })
+            end
+        end
+    end
+
+    -- 已探索地块：一串 "cx,cy" 字符串
+    if type(runtime.visited) == "table" then
+        for _, k in ipairs(runtime.visited) do
+            if type(k) == "string" then table.insert(out.visited, k) end
         end
     end
 
@@ -204,6 +222,26 @@ function Save.apply(data, store)
         end
     end
     store.inventory = inventory
+
+    -- 传送锚点
+    local anchors = {}
+    if type(data.anchors) == "table" then
+        for _, a in ipairs(data.anchors) do
+            if type(a) == "table" and isFiniteNumber(a.x) and isFiniteNumber(a.y) then
+                table.insert(anchors, { x = a.x, y = a.y })
+            end
+        end
+    end
+    store.anchors = anchors
+
+    -- 已探索地块
+    local visited = {}
+    if type(data.visited) == "table" then
+        for _, k in ipairs(data.visited) do
+            if type(k) == "string" then table.insert(visited, k) end
+        end
+    end
+    store.visited = visited
 end
 
 -- ===== 文件读写 =====

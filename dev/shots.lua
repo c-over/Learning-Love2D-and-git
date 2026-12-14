@@ -219,6 +219,32 @@ function Shots.start()
                 love.mouse.setPosition(sx + ts / 2, sy + ts / 2)
             end,
         },
+        {
+            -- 世界地图（传送）：出生点 + 锚点水晶，只显示走过的区域
+            scene = "map", file = "13_map_teleport.png",
+            setup = function()
+                local Teleport = require("systems.teleport")
+                local Exploration = require("systems.exploration")
+                local Player = require("player")
+                Player.data.level = 7
+                -- 沿一条"走过的路"点亮几块，地图才有东西可看（等价于真走了这段）
+                for i = 0, 40 do
+                    local t = i / 40
+                    Exploration.markPixel(Player.data.x + 280 * t, Player.data.y - 180 * t, 32)
+                end
+                Teleport.placeAnchor(Player.data.x + 280, Player.data.y - 180)
+            end,
+        },
+        {
+            -- 世界地图（调试）：全图可见，可点任意位置（截图里关掉调试面板免得挡地图）
+            scene = "map", file = "13b_map_debug.png",
+            setup = function()
+                local App = require("core.app")
+                local Debug = require("dev.debug_panel")
+                App.flags.debug = true
+                Debug.showUI = false
+            end,
+        },
     }
 
     print("==== SHOTS START ====")

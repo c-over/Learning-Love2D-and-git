@@ -569,6 +569,146 @@ function SelfTest.run()
 
     -- 世界层的挖掘用例在上面已经覆盖；创造模式那套工具已搬进 asset viewer，见 "map editor tools"
 
+    -- 传送锚点：容量随等级、满了要拒绝并给出原因
+    checkAction("teleport anchors", function()
+        local Player = require("player")
+        local Teleport = require("systems.teleport")
+        local Config = require("config")
+
+        Config.data.anchors = {}
+        Player.data.level = 1
+        if Teleport.maxAnchors() ~= 1 then error("1 级上限应为 1，实际 " .. Teleport.maxAnchors()) end
+        Player.data.level = 4
+        if Teleport.maxAnchors() ~= 2 then error("4 级上限应为 2，实际 " .. Teleport.maxAnchors()) end
+        Player.data.level = 99
+        if Teleport.maxAnchors() ~= Teleport.MAX_ANCHORS then error("高等级没有封顶") end
+
+        Player.data.level = 1
+        Config.data.anchors = {}
+        local ok, msg = Teleport.placeAnchor(100, -100)
+        if not ok then error("第一个锚点应当能放: " .. tostring(msg)) end
+        local ok2, msg2 = Teleport.placeAnchor(200, -100)
+        if ok2 then error("1 级第二个锚点不该能放") end
+        if not msg2 or not msg2:find("满") then error("上限提示不对: " .. tostring(msg2)) end
+        if #Teleport.anchors() ~= 1 then error("锚点数量不对") end
+
+        -- 升级后能再放一个，且坐标被保留
+        Player.data.level = 4
+        local ok3 = Teleport.placeAnchor(200, -100)
+        if not ok3 then error("升级后应当能放第二个锚点") end
+        local anchors = Teleport.anchors()
+        if anchors[1].x ~= 100 or anchors[2].x ~= 200 then error("锚点坐标没存对") end
+        Config.data.anchors = {}
+    end)
+
+    -- 传送：扣蓝、失败不移动、落点算已探索
+    checkAction("teleport mp", function()
+        local Player = require("player")
+        local Teleport = require("systems.teleport")
+        local Exploration = require("systems.exploration")
+        local Config = require("config")
+
+        Config.data.anchors = {}
+        local cost = Teleport.cost()
+        if cost <= 0 then error("传送术应当有 MP 消耗") end
+
+        local x0, y0 = Player.data.x, Player.data.y
+        Player.data.mp = 0
+        local ok, msg = Teleport.teleportTo(0, -3200, { noSave = true })
+        if ok then error("0 MP 竟然传送成功") end
+        if not msg or not msg:find("法力") then error("法力不足提示不对: " .. tostring(msg)) end
+        if Player.data.x ~= x0 or Player.data.y ~= y0 then error("失败时不该移动玩家") end
+
+        Player.data.mp = cost + 5
+        local ok2 = Teleport.teleportTo(0, -3200, { noSave = true })
+        if not ok2 then error("蓝够却传送失败") end
+        if Player.data.mp ~= 5 then error("MP 没按传送术成本扣") end
+
+        local ts = require("map").tileSize
+        local gx, gy = math.floor(Player.data.x / ts), math.floor(Player.data.y / ts)
+        if not Exploration.isTileVisited(gx, gy) then error("传送落点没标记为已探索") end
+
+        Player.data.x, Player.data.y = 0, 0
+        Player.data.mp = Player.data.maxMp
+    end)
+
+    -- 探索记录：只记走过的块，重复走不重复记
+    checkAction("exploration fog", function()
+        local Exploration = require("systems.exploration")
+        local Config = require("config")
+
+        Config.data.visited = {}
+        Exploration.reset()
+        if Exploration.count() ~= 0 then error("清空后不该还有记录") end
+
+        Exploration.markPixel(0, 0, 32)
+        if not Exploration.isTileVisited(0, 0) then error("走过后该格应可见") end
+        if Exploration.isTileVisited(0, 80) then error("没走过的块不该可见") end
+        Exploration.markPixel(0, 0, 32)
+        if Exploration.count() ~= 1 then error("同一块被记了两次") end
+    end)
+
+    -- 世界地图：M 打开、能画帧、点出生点真的回城并扣蓝、调试能点任意处
+    checkAction("world map teleport", function()
+        local App = require("core.app")
+        local Coords = require("ui.coords")
+        local WorldMap = require("ui.world_map")
+        local Teleport = require("systems.teleport")
+        local Player = require("player")
+        local Config = require("config")
+
+        Config.data.anchors = {}
+        Player.data.level = 2
+        Player.data.mp = Teleport.cost() + 20
+
+        local spawnX, spawnY = Teleport.spawn()
+        Player.data.x, Player.data.y = spawnX + 120, spawnY + 80
+
+        App.switchTo("game")
+        love.keypressed("m")
+        if App.scene ~= "map" then error("按 M 没打开世界地图，当前场景 " .. tostring(App.scene)) end
+        for _ = 1, 3 do App.update(1 / 60) end
+        App.draw()
+
+        WorldMap.wheelmoved(0, 1)
+        App.draw()
+        WorldMap.wheelmoved(0, -1)   -- 缩回去，否则出生点会移出视口，点不到
+        App.draw()
+
+        -- 点出生点标记（用界面自己的换算，保证和画出来的一致）
+        local ts = require("map").tileSize
+        local gx, gy = math.floor(spawnX / ts), math.floor(spawnY / ts)
+        local vx, vy = WorldMap.screenOfTile(gx, gy)
+        vx, vy = vx + WorldMap.scale / 2, vy + WorldMap.scale / 2
+        local sx, sy = Coords.toScreen(vx, vy)
+
+        local mpBefore = Player.data.mp
+        WorldMap.mousepressed(sx, sy, 1)
+        if App.scene ~= "game" then error("点出生点没有关掉地图并传送") end
+        if math.abs(Player.data.x - spawnX) > 80 or math.abs(Player.data.y - spawnY) > 80 then
+            error("没有回到出生点附近")
+        end
+        if Player.data.mp ~= mpBefore - Teleport.cost() then error("传送没扣蓝") end
+
+        -- 调试模式：点任意位置都能去，且不扣法力
+        App.flags.debug = true
+        Player.data.mp = 0
+        App.switchTo("game")
+        love.keypressed("m")
+        for _ = 1, 3 do App.update(1 / 60) end
+        App.draw()
+
+        local p = WorldMap.panel
+        local tx, ty = Coords.toScreen(p.x + 120, p.y + 220)
+        WorldMap.mousepressed(tx, ty, 1)
+        if App.scene ~= "game" then error("调试模式点击没有传送") end
+        if Player.data.mp ~= 0 then error("调试传送不该扣蓝") end
+
+        App.flags.debug = false
+        Player.data.x, Player.data.y = spawnX, spawnY
+        Player.data.mp = Player.data.maxMp
+    end)
+
     -- 存档 schema：只写显式字段、派生字段一律不落盘、旧档能迁移
     checkAction("save schema", function()
         local Save = require("systems.save")
@@ -589,6 +729,8 @@ function SelfTest.run()
                 { no_id = true },
             },
             settings = { volume = 40, language = "en", junk = true },
+            anchors = { { x = 10, y = -20 }, { x = "bad" } },
+            visited = { "0,0", "1,2", 5 },
         }
 
         local data = Save.collect(runtime)
@@ -604,6 +746,8 @@ function SelfTest.run()
         if data.inventory[1]._cache ~= nil then error("背包带了临时字段") end
         if data.inventory[2].equipSlot ~= "main_hand" then error("equipSlot 没保留") end
         if data.settings.volume ~= 40 then error("设置没保留") end
+        if #data.anchors ~= 1 then error("锚点过滤不对") end
+        if #data.visited ~= 2 then error("探索记录过滤不对") end
 
         -- 旧档（无 version、缺字段）迁移
         local store = { player = {}, settings = {}, inventory = {} }
@@ -616,6 +760,8 @@ function SelfTest.run()
             },
             inventory = { { id = 1, count = 3 } },
             settings = { volume = 40, language = "en" },
+            anchors = { { x = 5, y = 6 } },
+            visited = { "3,4" },
         }, store)
 
         if store.player.level ~= 3 or store.player.hp ~= 150 then error("apply 没读回数值") end
@@ -625,6 +771,8 @@ function SelfTest.run()
         if store.player.progress.boss_quest_step ~= 1 then error("剧情变量没恢复") end
         if #store.inventory ~= 1 or store.inventory[1].count ~= 3 then error("背包没恢复") end
         if store.inventory[1].equipSlot ~= nil then error("equipSlot 被写成了非 nil 值") end
+        if #store.anchors ~= 1 or store.anchors[1].x ~= 5 then error("锚点没恢复") end
+        if #store.visited ~= 1 or store.visited[1] ~= "3,4" then error("探索记录没恢复") end
     end)
 
     -- 真实文件往返（写临时档，读完删掉，不碰正式存档）

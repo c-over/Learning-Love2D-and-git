@@ -7,6 +7,7 @@ local Core = require("core")
 local Map = require("map")
 local Camera = require("world.camera")
 local Mining = require("systems.mining")
+local Exploration = require("systems.exploration")
 local HUD = require("ui.hud")
 local Player = require("player")
 local PlayerAnimation = require("PlayerAnimation")
@@ -74,6 +75,13 @@ function Game.load()
     local safeX, safeY = Core.findSpawnPoint(targetX, targetY, 100)
     Player.data.x, Player.data.y = safeX, safeY
 
+    -- 出生点：第一次进图时把落点记成"出生点"，地图传送/死亡重生都用它
+    Exploration.reset()
+    Exploration.revealAround(safeX, safeY, Game.tileSize, 2)
+    if not Player.data.respawnX or not Player.data.respawnY then
+        require("config").setRespawn(safeX, safeY)
+    end
+
     -- 运行时字段（不进存档）
     Player.data.w = Player.data.w or 16
     Player.data.h = Player.data.h or 20
@@ -115,6 +123,9 @@ function Game.update(dt)
 
     Game.isMoving = Core.updatePlayerMovement(Game.player, dt, Game.tileSize)
     PlayerAnimation.update(Game.player.anim, dt, Game.isMoving, { "down", "up", "right", "left" })
+
+    -- 走过的地块记进「已探索」，地图界面只显示这些区域
+    Exploration.markPixel(Game.player.x, Game.player.y, Game.tileSize)
 
     Monster.update(dt, Game.player, Game.tileSize, Core)
     Pickup.update(dt, Game.player, Game.tileSize, Core, App.audio.coin)
@@ -177,6 +188,12 @@ function Game.keypressed(key)
 
     -- 2. 快捷栏（数字键）
     if HUD.keypressed(key) then return end
+
+    -- 2.5 世界地图（传送）：M 打开，地图里选点
+    if key == "m" then
+        App.switchTo("map")
+        return
+    end
 
     -- 3. 背包
     if key == "tab" or key == "e" then

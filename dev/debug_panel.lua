@@ -9,7 +9,8 @@ local StructureManager = require("StructureManager")
 -- === 状态管理 ===
 Debug.showUI = true
 Debug.showHitboxes = true
-Debug.activeTab = 1 -- 1:常规, 2:剧情, 3:传送
+-- 传送功能已经搬到游戏内的世界地图（按 M），这里只留常规/剧情两页
+Debug.activeTab = 1 -- 1:常规, 2:剧情
 Debug.logs = {}
 Debug.maxLogs = 20
 
@@ -26,75 +27,12 @@ Debug.generalButtons = {
     { text = "强制保存", func = function() Config.save(); Debug.log("存档已保存") end },
 }
 
--- B. 传送功能 (动态生成)
-Debug.teleportButtons = {}
-
-local function initTeleportButtons()
-    Debug.teleportButtons = {}
-    
-    -- 辅助：执行传送
-    local function doTeleport(typeFilter)
-        local Game = require("game")
-        local gx = math.floor(Player.data.x / Game.tileSize)
-        local gy = math.floor(Player.data.y / Game.tileSize)
-        
-        local struct = StructureManager.findNearest(gx, gy, typeFilter)
-        if struct then
-            local Core = require("core")
-            -- 计算门口坐标
-            local doorGx = struct.gx + math.floor(struct.w / 2)
-            local doorGy = struct.gy + struct.h + 1
-            local safeX, safeY = Core.findSpawnPoint(doorGx * Game.tileSize, doorGy * Game.tileSize, 20)
-            
-            Player.data.x = safeX
-            Player.data.y = safeY
-            Debug.log("传送至: " .. struct.name)
-        else
-            Debug.log("未找到: " .. (typeFilter or "任意建筑"))
-        end
-    end
-
-    -- 1. 特殊传送
-    table.insert(Debug.teleportButtons, { text = ">>> 传送: BOSS <<<", func = Debug.teleportToBoss })
-    table.insert(Debug.teleportButtons, { text = "传送: 最近建筑 (任意)", func = function() doTeleport(nil) end })
-    
-    -- 2. 动态读取所有建筑类型（模板表来自 StructureManager，数据源是 data/structures.json）
-    local types = {}
-    for _, entry in ipairs(StructureManager.data.types or {}) do
-        table.insert(types, entry.name)
-    end
-    table.sort(types) -- 排序，保证列表稳定
-    
-    for _, name in ipairs(types) do
-        table.insert(Debug.teleportButtons, {
-            text = "传送: " .. name,
-            func = function() doTeleport(name) end
-        })
-    end
-end
-
 -- === 辅助函数 ===
 function Debug.log(msg)
     local time = os.date("%H:%M:%S")
     table.insert(Debug.logs, 1, {time = time, text = tostring(msg)})
     if #Debug.logs > Debug.maxLogs then table.remove(Debug.logs) end
     print("[Debug] " .. tostring(msg))
-end
-
-function Debug.teleportToBoss()
-    local Monster = require("monster")
-    for _, m in ipairs(Monster.list) do
-        if m.isBoss then 
-            local Core = require("core")
-            -- 同样使用安全寻路防止卡进BOSS身体
-            local sx, sy = Core.findSpawnPoint(m.x, m.y + 100, 20)
-            Player.data.x = sx
-            Player.data.y = sy
-            Debug.log("已传送至 BOSS 附近")
-            return 
-        end
-    end
-    Debug.log("未找到 BOSS")
 end
 
 -- === 绘制相关 ===
@@ -168,9 +106,9 @@ function Debug.drawInfo(player, timer)
     love.graphics.setColor(0.5, 0.5, 0.5)
     love.graphics.rectangle("line", panelX, panelY, panelW, panelH)
     
-    -- Tabs
-    local tabs = {"功能", "剧情", "传送"}
-    local tabW = panelW / 3
+    -- Tabs（传送页已并入游戏内世界地图）
+    local tabs = {"功能", "剧情"}
+    local tabW = panelW / 2
     for i, t in ipairs(tabs) do
         local tx = panelX + (i-1)*tabW
         love.graphics.setColor(Debug.activeTab == i and {0.3,0.3,0.3} or {0.15,0.15,0.15})
@@ -235,32 +173,6 @@ function Debug.drawInfo(player, timer)
             love.graphics.setColor(1,0,0); love.graphics.print("-", panelX+256, rowY)
             i = i + 1
         end
-        
-    elseif Debug.activeTab == 3 then
-        -- [传送列表]
-        -- 懒加载按钮
-        if #Debug.teleportButtons == 0 then initTeleportButtons() end
-        
-        local btnW, btnH = 280, 30
-        local gap = 5
-        -- 支持滚动 (简单实现)
-        local startY = contentY
-        
-        for i, btn in ipairs(Debug.teleportButtons) do
-            local bx = panelX + 20
-            local by = startY + (i-1) * (btnH + gap)
-            
-            if by < panelY + panelH - 40 then -- 简单裁剪
-                btn.rect = {x=bx, y=by, w=btnW, h=btnH}
-                
-                local mx, my = love.mouse.getPosition()
-                local isHover = mx >= bx and mx <= bx+btnW and my >= by and my <= by+btnH
-                love.graphics.setColor(isHover and {0.4,0.4,0.4} or {0.25,0.25,0.25})
-                love.graphics.rectangle("fill", bx, by, btnW, btnH)
-                love.graphics.setColor(1,1,1)
-                love.graphics.printf(btn.text, bx, by+5, btnW, "center")
-            end
-        end
     end
     
     love.graphics.setColor(1, 1, 1)
@@ -277,10 +189,9 @@ function Debug.mousepressed(x, y, button)
     
     -- 1. Tab 切换
     if y >= panelY and y <= panelY + 30 then
-        local tabW = panelW / 3
+        local tabW = panelW / 2
         if x >= panelX and x <= panelX + tabW then Debug.activeTab = 1 return true end
-        if x >= panelX + tabW and x <= panelX + tabW*2 then Debug.activeTab = 2 return true end
-        if x >= panelX + tabW*2 and x <= panelX + panelW then Debug.activeTab = 3 return true end
+        if x >= panelX + tabW and x <= panelX + panelW then Debug.activeTab = 2 return true end
     end
     
     -- 2. 内容点击
@@ -328,13 +239,6 @@ function Debug.mousepressed(x, y, button)
                 StoryManager.addVar(k, -1); Debug.log(k.." -1"); return true
             end
             i = i + 1
-        end
-    elseif Debug.activeTab == 3 then
-        if #Debug.teleportButtons == 0 then initTeleportButtons() end
-        for _, btn in ipairs(Debug.teleportButtons) do
-            if btn.rect and x >= btn.rect.x and x <= btn.rect.x + btn.rect.w and y >= btn.rect.y and y <= btn.rect.y + btn.rect.h then
-                btn.func(); return true
-            end
         end
     end
     

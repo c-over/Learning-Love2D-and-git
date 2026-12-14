@@ -1,4 +1,4 @@
-{  
+{
   "0": {
     "name": "未知物品",
     "iconSheet": "assets/icon.png",
@@ -45,7 +45,7 @@
     "iconIndex": 394,
     "description": "既是重武器也是投掷物",
     "category": "weapon",
-    "slot": "main_hand", 
+    "slot": "main_hand",
     "usable": true,
     "stackable": true,
     "posable": true,
@@ -63,13 +63,13 @@
     "posable": true,
     "onUse": "addGold:10"
   },
-"6": {
+  "6": {
     "name": "铁头盔",
     "iconSheet": "assets/icon.png",
     "iconIndex": 1904,
     "description": "最基础的铁头盔，提供少量防御",
     "category": "equipment",
-    "usable": true, 
+    "usable": true,
     "stackable": false,
     "posable": true,
     "slot": "head",
@@ -102,7 +102,7 @@
     "defense": 3,
     "price": 150
   },
-    "9": {
+  "9": {
     "name": "木盾",
     "iconSheet": "assets/icon.png",
     "iconIndex": 1808,
@@ -122,13 +122,13 @@
     "description": "蕴含生命力的戒指，大幅提升最大生命值",
     "category": "equipment",
     "slot": "accessory",
-    "maxHp": 50, 
+    "maxHp": 50,
     "price": 300,
     "usable": false,
     "stackable": false,
     "posable": true
   },
-    "11": {
+  "11": {
     "name": "守护戒指",
     "iconSheet": "assets/icon.png",
     "iconIndex": 1843,
@@ -141,7 +141,7 @@
     "stackable": false,
     "posable": true
   },
-    "12": {
+  "12": {
     "name": "木材",
     "iconSheet": "assets/icon.png",
     "iconIndex": 108,
@@ -174,7 +174,7 @@
     "stackable": false,
     "posable": true
   },
-    "15": {
+  "15": {
     "name": "镐",
     "iconSheet": "assets/icon.png",
     "iconIndex": 1537,
@@ -200,5 +200,16 @@
     "usable": false,
     "stackable": false,
     "posable": true
+  },
+  "21": {
+    "name": "锚点水晶",
+    "iconSheet": "assets/icon.png",
+    "iconIndex": 1080,
+    "description": "使用后在当前位置放置传送锚点，可用数量随等级提升",
+    "category": "tool",
+    "usable": true,
+    "stackable": true,
+    "posable": true,
+    "onUse": "placeAnchor"
   }
 }

@@ -3,7 +3,7 @@
 一个用 LÖVE 11.5 写的 2D 角色扮演 + 生存建造小游戏：程序化生成的无限地图、砍树挖矿、
 商店交易、回合制战斗、任务链。
 
-当前版本：**v0.2.1**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
+当前版本：**v0.3.0**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
 
 ## 运行
 
@@ -28,7 +28,8 @@
 | Z | 与商人交谈（靠近时） |
 | E / Tab | 背包（暂停菜单） |
 | Esc | 暂停菜单 |
-| F3 | 调试面板（开发状态才有效） |
+| M | 世界地图 / 传送（只显示去过的区域） |
+| F3 | 调试面板（开发状态才有效；地图里可传送到任意位置） |
 | F4 | 打开资产管理器（开发状态才有效，落在「地图编辑」页） |
 
 ## 目录结构
@@ -36,10 +37,10 @@
 ```
 main.lua              组合根：装配场景与系统，只做转发
 core/                 引擎层：app（场景/输入）、assets、scene、dev_gate、version
-ui/                   界面层：coords（虚拟 800×600）、widgets、grid、hud/、pause/、shop/
-scenes/               场景适配器：title / game / battle / shop / settings / gameover
+ui/                   界面层：coords（虚拟 800×600）、widgets、grid、world_map、hud/、pause/、shop/
+scenes/               场景适配器：title / game / battle / shop / settings / gameover / map
 world/                camera
-systems/              combat(规则)、mining、save、quests、item_effects
+systems/              combat(规则)、mining、save、quests、item_effects、exploration、teleport
 data/                 内容数据：items / recipes / magic / story / shop / monsters / structures / quests
 dev/                  开发工具（调试面板、素材查看器、地图编辑、冒烟测试、截图），不进发行包
 tools/                package_release.ps1 打包脚本
@@ -53,7 +54,7 @@ tools/                package_release.ps1 打包脚本
 # 冒烟测试：逐个场景跑帧，输出 [OK]/[FAIL]，不写真实存档
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --smoke
 
-# 截图：20 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
+# 截图：22 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --shots
 ```
 
@@ -63,7 +64,7 @@ tools/                package_release.ps1 打包脚本
 ## 打包
 
 ```powershell
-# 出 build\firstgame_ver0.2.0.love
+# 出 build\firstgame_ver0.3.0.love
 pwsh -File tools/package_release.ps1
 # 再拼一个独立 exe
 pwsh -File tools/package_release.ps1 -Exe

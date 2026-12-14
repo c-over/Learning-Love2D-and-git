@@ -33,6 +33,7 @@ local SCENES = {
     menu           = require("scenes.pause"),
     settings       = require("scenes.settings"),
     gameover       = require("scenes.gameover"),
+    map            = require("scenes.map"),
 }
 -- 素材查看器是纯开发工具，只在开发状态下挂进场景表
 if DevGate.enabled then

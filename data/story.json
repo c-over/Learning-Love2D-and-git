@@ -22,6 +22,17 @@
     "quest": {
       "accept": "接受任务",
       "turnin": "交付任务"
+    },
+    "map": {
+      "title": "世界地图",
+      "anchorCount": "锚点 %d/%d（每 %d 级 +1，满 %d 个封顶）",
+      "hint": "左键 传送 · 右键拖拽 平移 · 滚轮 缩放 · M/ESC 关闭",
+      "debugHint": "调试：可点击任意位置传送（不耗法力）",
+      "noMana": "法力不足：传送需要 %d MP",
+      "notVisited": "只能传送到出生点或已放置的锚点",
+      "spawn": "出生点",
+      "anchor": "锚点 ",
+      "teleported": "已传送"
     }
   },
   "gameover": {

@@ -88,4 +88,14 @@ ItemEffects.register("dealDamage", function(target, amount)
     return call(target, "dealDamage", amount, "此物品只能在战斗中使用")
 end)
 
+-- 「锚点水晶」：使用后在当前位置放一个传送锚点。
+-- 这条不是"目标的能力调用"，而是世界动作，所以直接走 systems/teleport.lua 的规则
+--（容量上限、坐标记录、存盘都在那里；目标表只用来取当前坐标）。
+ItemEffects.register("placeAnchor", function(target)
+    local Teleport = require("systems.teleport")
+    local x = type(target) == "table" and target.x or nil
+    local y = type(target) == "table" and target.y or nil
+    return Teleport.placeAnchor(x, y)
+end)
+
 return ItemEffects

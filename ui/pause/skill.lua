@@ -60,7 +60,11 @@ function Skill.draw(pm)
             love.graphics.setColor(0.7, 0.7, 0.7)
             love.graphics.printf(spell.description, dsx + 160, dsy + 12, dsw - 260, "left")
 
-            if spell.menuUsable then
+            if spell.type == "teleport" then
+                love.graphics.setFont(App.fonts.normal)
+                love.graphics.setColor(isHover and { 0.4, 1, 1 } or { 0.3, 0.8, 0.9 })
+                love.graphics.print("[打开地图]", dsx + dsw - 100, dsy + 25)
+            elseif spell.menuUsable then
                 love.graphics.setFont(App.fonts.normal)
                 love.graphics.setColor(isHover and { 0, 1, 0 } or { 0, 0.7, 0 })
                 love.graphics.print("[点击使用]", dsx + dsw - 100, dsy + 25)
@@ -88,6 +92,12 @@ function Skill.click(pm, vx, vy)
 
     App.audio.playButton()
     local spell = spells[index]
+
+    -- 传送术：不在这里结算，交给地图界面选点（扣蓝发生在真正跳转时）
+    if spell.type == "teleport" then
+        App.switchTo("map")
+        return true
+    end
 
     if spell.menuUsable then
         local ok, msg = MagicManager.cast(spell.id, Player.data)
