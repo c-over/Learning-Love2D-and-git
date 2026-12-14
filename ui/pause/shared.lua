@@ -3,6 +3,7 @@
 -- 约定：所有需要菜单状态的函数都接收 pm（PauseMenu 状态表）作为第一个参数。
 local App = require("core.app")
 local Coords = require("ui.coords")
+local Widgets = require("ui.widgets")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
 local Grid = require("ui.grid")
@@ -108,54 +109,27 @@ function S.getStatDiff(targetItem)
     return diff
 end
 
--- 道具格子渲染器（装备页 / 物品页 / 合成页共用）
+-- 道具格子渲染器（装备页 / 物品页 / 合成页共用，样式交给 ui.widgets.drawSlot）
 function S.createSlotRenderer(items)
     return function(index, x, y, w, h, state)
         local item = items[index]
-        if state.hovered then
-            love.graphics.setColor(1, 1, 1, 0.2)
-            love.graphics.rectangle("fill", x, y, w, h)
-            love.graphics.setColor(1, 1, 1, 0.5)
-            love.graphics.rectangle("line", x, y, w, h)
-        end
-        if state.selected then
-            love.graphics.setColor(1, 1, 0, 0.2)
-            love.graphics.rectangle("fill", x, y, w, h)
-            love.graphics.setColor(1, 1, 0, 0.8)
-            love.graphics.rectangle("line", x, y, w, h)
-        end
-        if not item then return end
 
-        if item.equipSlot then
-            love.graphics.setColor(0, 0.6, 0, 0.3)
-            love.graphics.rectangle("fill", x + 2, y + 2, w - 4, h - 4)
-            love.graphics.setColor(0, 1, 0, 0.5)
-            love.graphics.rectangle("line", x + 2, y + 2, w - 4, h - 4)
-        end
+        local opts = {
+            hovered = state.hovered,
+            hoverFill = state.hovered and { 1, 1, 1, 0.2 } or nil,
+            hoverLine = state.hovered and { 1, 1, 1, 0.5 } or nil,
+            selected = state.selected,
+            selectedFill = state.selected and { 1, 1, 0, 0.2 } or nil,
+            selectedLine = state.selected and { 1, 1, 0, 0.8 } or nil,
+            iconId = item and item.id,
+            iconScale = 0.85,
+            count = item and item.count,
+            countPos = "bl",
+            countShadow = true,
+            equipped = item and item.equipSlot and true or false,
+        }
 
-        local img, quad = ItemManager.getIcon(item.id)
-        love.graphics.setColor(1, 1, 1, 1)
-        if img then
-            local iw, ih
-            if quad then _, _, iw, ih = quad:getViewport() else iw, ih = img:getWidth(), img:getHeight() end
-            local s = math.min(w / iw, h / ih) * 0.85
-            local dx, dy = x + (w - iw * s) / 2, y + (h - ih * s) / 2
-            if quad then love.graphics.draw(img, quad, dx, dy, 0, s, s)
-            else love.graphics.draw(img, dx, dy, 0, s, s) end
-        end
-
-        if item.count and item.count > 1 then
-            love.graphics.setFont(App.fonts.normal)
-            love.graphics.setColor(0, 0, 0)
-            love.graphics.print(item.count, x + w - 20 + 1, y + h - 20 + 1)
-            love.graphics.setColor(1, 1, 1)
-            love.graphics.print(item.count, x + w - 20, y + h - 20)
-        end
-        if item.equipSlot then
-            love.graphics.setFont(App.fonts.small)
-            love.graphics.setColor(1, 1, 0)
-            love.graphics.print("E", x + 3, y + 1)
-        end
+        Widgets.drawSlot(x, y, w, h, opts)
     end
 end
 

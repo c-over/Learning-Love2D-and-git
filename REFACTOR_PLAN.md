@@ -135,12 +135,28 @@ firstgame2/
 - 冒烟测试扩到 17 项：`combat rules`（普攻扣血与事件齐全、致死→victory→onEnd("win")、防御减伤落在 45±10、escapeChance=1 直接结束）、`layering guard`（静态检查规则层不许出现 UI 依赖）、`battle playthrough`（真实点击「攻击」→ 打赢 → 回地图，全链路）。
 - 顺带解决存档副作用：`Config.saveEnabled` 开关，`--smoke` / `--shots` 下不写盘，测试不再污染真实存档（之前一次冒烟把 exp 打进存档，已回滚）。
 
+### 2026-12-14：P3 第四步（商店拆分 + 格子渲染统一）
+
+- `shop_ui.lua` 643 行 → 210 行容器（窗口外框、页签、金币、离开按钮、输入分发），拆出：
+  - `ui/shop/shared.lua`（几何/配色/卖价/可卖列表/金币显示）——窗口与页签矩形只在这里定义，画和点同一套数据。
+  - `ui/shop/trade.lua`（买入/卖出页）：网格、价格与库存角标、一键出售、tooltip、买卖结算。
+  - `ui/shop/dialogue.lua`（对话页）：商人台词 + 接任务/交任务，剧情变量仍在 `StoryManager`。
+- **格子渲染统一**：`ui/pause/shared.createSlotRenderer` 与商店各写一套的格子代码，合并成 `ui.widgets.drawSlot(x, y, w, h, opts)`（底色/圆角/悬停/选中/已装备绿框/E 角标/图标缩放与偏移/数量角标位置/左上角库存/底部价格）。背包与商店只是传入不同 opts。
+- 顺手修掉三个真 bug：
+  1. **一键出售按钮画在上边、点在下边**：绘制用 `Coords.toScreen(100, 20)`，命中判定用 `winY+winH-60`（480），按钮永远点不到。现在统一到 `S.SELL_ALL`，画在窗内左下。
+  2. **一键出售会触发两次**：绘制里用 `love.mouse.isDown` 轮询卖一次，`mousepressed` 里又卖一次。删掉绘制侧的点击逻辑，只在 `mousepressed` 处理。
+  3. **商店 tooltip 从来没显示**：原代码把 `desc` 拼好了却不画。现在由 `Trade.draw` 生成 `shop.tooltip`、容器统一 `Grid.drawTooltip`。
+- 还删掉两处文件加载时就 `newFont` 的无用字体（`FONT_SMALL` / `FONT_NORMAL` 从未被引用），`ui/shop` 全部走 `App.fonts`。
+- 冒烟测试 17 → 19 项：`shop buy flow`（点第一格必须扣对钱、扣库存，验证"画的格子=点的格子"）、`shop tooltip`（悬停必须产出文本）。
+- 截图核对：对话页 / 买入页与改动前逐像素一致；卖出页唯一变化是一键出售按钮从窗口外的左上角移回窗内左下（即上面第 1 个 bug 的修复）。`09d_shop_tooltip.png` 证明 tooltip 现在真的画出来了。
+
 ### 遗留（下一步）
 
-1. `shop_ui`(600) 尚未拆面板，也没用 `ui/pause/shared` 的格子渲染器。
-2. 存档 schema 仍是直接序列化运行态。
-3. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
-4. `game_ui`(474) 仍是大地图 HUD + 飘字 + 快捷栏混在一起，`pickup`/`shop_ui`/`item` 等都通过 `GameUI.addFloatText` 跨界调它，优先级低于 shop_ui。
+1. 存档 schema 仍是直接序列化运行态（`config.lua` 的 `cleanDataForSave` 是权宜之计）。
+2. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
+3. `game_ui`(474) 仍是大地图 HUD + 飘字 + 快捷栏混在一起，`pickup`/`shop_ui`/`item` 等都通过 `GameUI.addFloatText` 跨界调它。
+4. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
+
 
 
 

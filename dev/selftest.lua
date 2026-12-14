@@ -283,6 +283,69 @@ function SelfTest.run()
         Player.data.hp = hpBefore
     end)
 
+    -- 商店：点第一个货位应该扣钱、扣库存（画的格子与点的格子必须同一套几何）
+    checkAction("shop buy flow", function()
+        local App = require("core.app")
+        local Coords = require("ui.coords")
+        local ShopUI = require("shop_ui")
+        local Merchant = require("merchant")
+        local Player = require("player")
+        local S = require("ui.shop.shared")
+
+        local merchant = Merchant.list[1]
+        ShopUI.open(merchant)
+        ShopUI.keypressed("2")   -- 切到「买入」页
+        for _ = 1, 8 do
+            App.update(1 / 60)
+            App.draw()   -- 必须先画一帧，网格配置（shop_buy）才生效
+        end
+        if App.scene ~= "shop" then error("没进入商店场景") end
+        if ShopUI.activeTab ~= 2 then error("页签没切到买入") end
+
+        local listing = merchant.items and merchant.items[1]
+        if not listing then error("商人没有货") end
+
+        local gold0 = Player.data.gold
+        local stock0 = listing.stock
+        local price = listing.price or 9999
+
+        local x, y = Coords.toScreen(S.GRID.startX + 32, S.GRID.startY + 32)
+        App.mousepressed(x, y, 1)
+
+        if gold0 >= price then
+            local spent = gold0 - Player.data.gold
+            if spent ~= price then
+                error(("买入扣钱不对：花掉 %d，单价 %d"):format(spent, price))
+            end
+            if stock0 and listing.stock ~= stock0 - 1 then
+                error("买入没有扣库存")
+            end
+        end
+
+        -- 还原，避免影响后续画面
+        Player.data.gold = gold0
+        listing.stock = stock0
+    end)
+
+    -- 商店 tooltip：原代码算完 desc 却从来没画出来，现在必须能取到文本
+    checkAction("shop tooltip", function()
+        local App = require("core.app")
+        local Grid = require("ui.grid")
+        local ShopUI = require("shop_ui")
+        local Merchant = require("merchant")
+
+        ShopUI.open(Merchant.list[1])
+        ShopUI.keypressed("2")
+        App.update(1 / 60)
+        App.draw()
+
+        Grid.hoveredSlotIndex = 1
+        App.draw()
+
+        if not ShopUI.tooltip then error("悬停货位没有生成 tooltip") end
+        Grid.hoveredSlotIndex = nil
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end

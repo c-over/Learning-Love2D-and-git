@@ -95,6 +95,20 @@ function Shots.start()
             end,
         },
         {
+            scene = "shop", file = "09d_shop_tooltip.png",
+            setup = function()
+                local ShopUI = require("shop_ui")
+                local Coords = require("ui.coords")
+                local S = require("ui.shop.shared")
+                ShopUI.open(Merchant.list[1])
+                ShopUI.activeTab = 2
+                -- 把真实鼠标挪到第一格，tooltip 才会画在窗口里
+                local sx, sy = Coords.toScreen(S.GRID.startX + 32, S.GRID.startY + 32)
+                love.mouse.setPosition(sx, sy)
+                require("ui.grid").hoveredSlotIndex = 1
+            end,
+        },
+        {
             scene = "battle", file = "10_battle.png",
             setup = function()
                 Battle.enterBattle(1, {
