@@ -256,7 +256,7 @@ function ShopUI.draw()
             love.graphics.printf("$"..price, x, y + h - 18, w, "center")
 
             -- 2. [新增] 库存显示 (右上角)
-            love.graphics.setFont(Fonts.small)
+            love.graphics.setFont(App.fonts.small)
             if item.stock then
                 -- 有限库存：显示剩余数量
                 if item.stock <= 3 then
@@ -270,7 +270,7 @@ function ShopUI.draw()
                 love.graphics.setColor(0.5, 0.5, 1)
                 love.graphics.print("∞", x + 2, y + 2)
             end
-            love.graphics.setFont(Fonts.normal)
+            love.graphics.setFont(App.fonts.normal)
             
         elseif ShopUI.activeTab == 3 then -- [卖出]
             -- [关键修改] 使用基于商人的价格计算
@@ -393,7 +393,7 @@ function ShopUI.draw()
         
         love.graphics.rectangle("fill", btnX, btnY, btnW, btnH, 5)
         love.graphics.setColor(1, 1, 1)
-        love.graphics.setFont(Fonts.normal)
+        love.graphics.setFont(App.fonts.normal)
         love.graphics.printf("一键出售重复装备", btnX, btnY + 10, btnW, "center")
     end
 

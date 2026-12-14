@@ -107,7 +107,7 @@ function Title.draw()
         local vTitleX, vTitleY = Layout.virtualWidth / 2, 150
         local sTitleX, sTitleY = Layout.toScreen(vTitleX, vTitleY)
         
-        love.graphics.setFont(Fonts.title)
+        love.graphics.setFont(App.fonts.title)
         local titleText = "无限2D世界 Demo"
         
         -- 标题阴影
@@ -119,8 +119,8 @@ function Title.draw()
         love.graphics.printf(titleText, 0, sTitleY, w, "center")
 
         -- 3. 绘制按钮
-        love.graphics.setFont(Fonts.medium)
-        local fontH = Fonts.medium:getHeight()
+        love.graphics.setFont(App.fonts.medium)
+        local fontH = App.fonts.medium:getHeight()
 
         for i, btn in ipairs(Title.buttons) do
             local bx, by = Layout.toScreen(btn.x, btn.y)
@@ -142,7 +142,7 @@ function Title.draw()
 
         -- 4. 版本号
         local version = "v0.1.4"
-        love.graphics.setFont(Fonts.small)
+        love.graphics.setFont(App.fonts.small)
         love.graphics.setColor(0.7, 0.7, 0.7, 0.8)
         love.graphics.print(version, w - 150, h - 30)
     end    

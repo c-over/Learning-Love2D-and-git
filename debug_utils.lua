@@ -1,3 +1,4 @@
+local App = require("core.app")
 local Debug = {}
 local Layout = require("layout")
 local Player = require("player")
@@ -148,7 +149,7 @@ function Debug.drawInfo(player, timer)
     love.graphics.setColor(0, 0, 0, 0.7)
     love.graphics.rectangle("fill", 5, 5, 260, 100)
     love.graphics.setColor(0, 1, 0)
-    love.graphics.setFont(Fonts.normal or love.graphics.getFont())
+    love.graphics.setFont(App.fonts.normal or love.graphics.getFont())
     love.graphics.print("FPS: " .. love.timer.getFPS(), 10, 10)
     if player then
         love.graphics.print(string.format("Pos: %.0f, %.0f", player.x, player.y), 10, 30)

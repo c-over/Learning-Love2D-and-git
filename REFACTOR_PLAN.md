@@ -103,11 +103,19 @@ firstgame2/
 - 开发工具收进 `dev/`：`debug_overlay`（原 F3 面板）、`selftest`（`love . --smoke` 冒烟测试）。
 - 顺带修掉两个真实 bug：战斗中任意按键会调用不存在的 `Battle.keypressed`（崩溃）；创造模式素材库只画不接输入（进得去出不来）。
 
+### 2026-12-14：P3 第一步（UI 面板拆分）
+
+- `PauseMenu.lua` 926 行 → 130 行，只保留标签页切换、导航栏、拖拽/滚动、tooltip。
+- 新增 `ui/pause/`：`shared.lua`（常量 + 列表/属性差/格子渲染/底板/提示）+ `equip/item/craft/skill/quest/system` 六个面板，各自管绘制与点击。
+- `Inventory:discardDuplicateEquipment()` 归位到物品面板（只有它用）。
+- 全局 `Fonts` 别名删除，全部改为 `App.fonts.*`（约 60 处）。
+- 冒烟测试扩到 12 项：六标签逐个绘制、导航点击、标题按钮进游戏。
+
 ### 遗留（下一步）
 
-1. `Fonts` 仍是 `App.fonts` 的全局别名，等 `App.fonts.*` 全量替换后删掉别名。
-2. `PauseMenu`(900)、`battle` + `BattleMenu`(868)、`shop_ui`(600) 三处上帝文件尚未拆（P3）。
-3. 各系统仍是 require 直连 + 模块内自持状态，尚未抽 service 层。
+1. `battle`(252) + `BattleMenu`(616) 仍互相 require：规则层应拿掉 `love.graphics`，状态从 UI 里搬进 `systems/combat.lua`。
+2. `shop_ui`(600) 尚未拆面板，也没用 `ui/pause/shared` 的格子渲染器。
+3. `Layout` 与 `UIGrid` 两套布局并存，需要二选一。
 4. 存档 schema 仍是直接序列化运行态。
 5. 每次改动后跑 `love . --smoke` 做回归；它目前会顺带写一次存档，后续给 smoke 加 no-save 开关。
 

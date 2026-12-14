@@ -109,7 +109,7 @@ end
 -- 绘制描边文字
 function DrawOutlinedText(text, x, y, font, textColor, outlineColor)
     local oldFont = love.graphics.getFont()
-    love.graphics.setFont(font or Fonts.normal)
+    love.graphics.setFont(font or App.fonts.normal)
     
     -- 绘制描边 (上下左右偏移1像素)
     love.graphics.setColor(outlineColor or {0,0,0,1})

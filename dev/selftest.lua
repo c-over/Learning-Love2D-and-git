@@ -63,6 +63,30 @@ function SelfTest.run()
     check("creative_menu")
     check("gameover")
 
+    -- 暂停菜单六个标签页逐个绘制（拆分面板后的回归）
+    checkAction("menu tabs", function()
+        local PauseMenu = require("PauseMenu")
+        App.switchTo("menu")
+        for _, tab in ipairs({ "equip", "item", "craft", "skill", "quest", "system" }) do
+            PauseMenu.activeTab = tab
+            App.update(1 / 60)
+            App.draw()
+        end
+    end)
+
+    -- 导航栏点击（验证容器 -> 面板的点击分发）
+    checkAction("menu nav click", function()
+        local PauseMenu = require("PauseMenu")
+        local Layout = require("layout")
+        App.switchTo("menu")
+        PauseMenu.activeTab = "equip"
+        local x, y = Layout.toScreen(80, 120) -- 第二个导航项：物品背包
+        App.mousepressed(x, y, 1)
+        if PauseMenu.activeTab ~= "item" then
+            error("导航点击未切到 item，实际 " .. tostring(PauseMenu.activeTab))
+        end
+    end)
+
     -- 走一遍「标题按钮 → 游戏」的真实点击路径，验证按钮回调里的场景切换
     checkAction("title->game", function()
         App.switchTo("title")

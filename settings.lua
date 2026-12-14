@@ -1,3 +1,4 @@
+local App = require("core.app")
 -- settings.lua
 local Layout = require("layout")
 local Config = require("config")
@@ -88,7 +89,7 @@ function Settings.draw()
     local vTitleX, vTitleY = Layout.virtualWidth / 2, 100
     local sTitleX, sTitleY = Layout.toScreen(vTitleX, vTitleY)
     
-    love.graphics.setFont(Fonts.title)
+    love.graphics.setFont(App.fonts.title)
     love.graphics.setColor(COLORS.title)
     love.graphics.printf("设置 / Settings", 0, sTitleY, w, "center")
     
@@ -96,7 +97,7 @@ function Settings.draw()
     local vInfoY = 180
     local _, sInfoY = Layout.toScreen(0, vInfoY)
     
-    love.graphics.setFont(Fonts.medium)
+    love.graphics.setFont(App.fonts.medium)
     love.graphics.setColor(1, 1, 1)
     
     -- 音量显示
@@ -109,7 +110,7 @@ function Settings.draw()
     -- 这里的 Y 坐标根据按钮布局微调
     
     -- 4. 绘制按钮
-    local fontBtn = Fonts.normal
+    local fontBtn = App.fonts.normal
     love.graphics.setFont(fontBtn)
     
     for i, btn in ipairs(buttons) do

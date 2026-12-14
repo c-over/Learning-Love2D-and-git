@@ -43,18 +43,18 @@ function GameOver.draw()
     local vCx, vCy = Layout.virtualWidth / 2, Layout.virtualHeight / 3
     local sCx, sCy = Layout.toScreen(vCx, vCy)
     
-    love.graphics.setFont(Fonts.title)
+    love.graphics.setFont(App.fonts.title)
     love.graphics.setColor(0.8, 0, 0)
     love.graphics.printf("胜 败 乃 兵 家 常 事", 0, sCy, w, "center")
     
     -- 3. 显示死亡次数
-    love.graphics.setFont(Fonts.medium)
+    love.graphics.setFont(App.fonts.medium)
     love.graphics.setColor(1, 1, 1)
     local deathCount = Player.data.deathCount or 0
     love.graphics.printf("当前轮回次数: " .. deathCount, 0, sCy + 60, w, "center")
     
     -- 4. 惩罚提示
-    love.graphics.setFont(Fonts.normal)
+    love.graphics.setFont(App.fonts.normal)
     love.graphics.setColor(0.7, 0.7, 0.7)
     love.graphics.printf("由于世界线的变动，怪物变强了，物价也上涨了...", 0, sCy + 100, w, "center")
 

@@ -60,7 +60,6 @@ function love.load(args)
     Assets.load()
     App.fonts = Assets.fonts
     App.audio = Assets.audio
-    Fonts = App.fonts -- 过渡别名：下一步把 Fonts.* 全部换成 App.fonts.*
 
     Layout.resize(love.graphics.getWidth(), love.graphics.getHeight())
 

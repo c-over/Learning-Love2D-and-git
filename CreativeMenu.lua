@@ -30,9 +30,9 @@ function CreativeMenu.draw()
     love.graphics.rectangle("line", sx, sy, sw, sh, 8)
     
     love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(Fonts.large)
+    love.graphics.setFont(App.fonts.large)
     love.graphics.print("创造模式素材库", sx + 20, sy + 15)
-    love.graphics.setFont(Fonts.normal)
+    love.graphics.setFont(App.fonts.normal)
     love.graphics.print("左键: 选择画笔 | 右键: 放入快捷栏", sx + 250, sy + 22)
     
     -- 2. 绘制 Grid
@@ -72,7 +72,7 @@ function CreativeMenu.draw()
         
         -- 名字
         love.graphics.setColor(1, 1, 1, 0.6)
-        love.graphics.setFont(Fonts.small)
+        love.graphics.setFont(App.fonts.small)
         love.graphics.printf(key, x, y + h - 14, w, "center")
     end
     

@@ -229,7 +229,7 @@ function AssetViewer.draw()
         else love.graphics.setColor(0.3, 0.3, 0.3, 0.5) end
         love.graphics.rectangle("fill", 10, y, AssetViewer.sidebarWidth - 20, btnH, 5)
         love.graphics.setColor(1, 1, 1)
-        love.graphics.setFont(Fonts.normal)
+        love.graphics.setFont(App.fonts.normal)
         love.graphics.printf(mode.text, 10, y + 10, AssetViewer.sidebarWidth - 20, "center")
     end
     
@@ -284,7 +284,7 @@ function AssetViewer.drawEffects()
     local winW = Layout.virtualWidth - AssetViewer.sidebarWidth - 40
     
     love.graphics.setColor(1, 0.8, 0.2)
-    love.graphics.setFont(Fonts.large)
+    love.graphics.setFont(App.fonts.large)
     love.graphics.print("特效调试器", startX, 20)
     
     -- A. 左侧列表
@@ -306,7 +306,7 @@ function AssetViewer.drawEffects()
             love.graphics.rectangle("fill", startX+2, y+2, listW-4, itemH-4)
             
             love.graphics.setColor(1, 1, 1)
-            love.graphics.setFont(Fonts.normal)
+            love.graphics.setFont(App.fonts.normal)
             love.graphics.print(key, startX+10, y+8)
         end
     end
@@ -425,9 +425,9 @@ function AssetViewer.drawIconSheet()
     love.graphics.setColor(0, 0, 0, 0.8)
     love.graphics.rectangle("fill", AssetViewer.sidebarWidth, 0, 300, 90)
     love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(Fonts.medium)
+    love.graphics.setFont(App.fonts.medium)
     love.graphics.print("图标查找器 (64x64)", AssetViewer.sidebarWidth + 10, 10)
-    love.graphics.setFont(Fonts.normal)
+    love.graphics.setFont(App.fonts.normal)
     love.graphics.print(ts.info, AssetViewer.sidebarWidth + 10, 40)
     love.graphics.print("点击复制 Index 到剪贴板", AssetViewer.sidebarWidth + 10, 65)
 end
@@ -513,9 +513,9 @@ function AssetViewer.drawTiles()
     love.graphics.setColor(0, 0, 0, 0.8)
     love.graphics.rectangle("fill", AssetViewer.sidebarWidth, 0, 500, 60)
     love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(Fonts.medium)
+    love.graphics.setFont(App.fonts.medium)
     love.graphics.print("地图素材库 (WASD移动, 滚轮缩放)", AssetViewer.sidebarWidth + 10, 5)
-    love.graphics.setFont(Fonts.normal)
+    love.graphics.setFont(App.fonts.normal)
     love.graphics.setColor(0.5, 1, 0.5)
     love.graphics.print(ts.info, AssetViewer.sidebarWidth + 10, 30)
     
@@ -529,7 +529,7 @@ function AssetViewer.drawAnims()
     local gapX = 150
     
     love.graphics.setColor(1, 0.8, 0.2)
-    love.graphics.setFont(Fonts.large)
+    love.graphics.setFont(App.fonts.large)
     love.graphics.print("角色动画预览", startX, 20)
     
     for i, anim in ipairs(AnimState.list) do
@@ -558,11 +558,11 @@ function AssetViewer.drawFonts()
     local y = 40
     local sample = "Hello World! 你好世界 12345"
     love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(Fonts.small); love.graphics.print("Small: " .. sample, x, y); y=y+40
-    love.graphics.setFont(Fonts.normal); love.graphics.print("Normal: " .. sample, x, y); y=y+40
-    love.graphics.setFont(Fonts.medium); love.graphics.print("Medium: " .. sample, x, y); y=y+50
-    love.graphics.setFont(Fonts.large); love.graphics.print("Large: " .. sample, x, y); y=y+60
-    love.graphics.setFont(Fonts.title); love.graphics.print("Title: " .. sample, x, y); y=y+70
+    love.graphics.setFont(App.fonts.small); love.graphics.print("Small: " .. sample, x, y); y=y+40
+    love.graphics.setFont(App.fonts.normal); love.graphics.print("Normal: " .. sample, x, y); y=y+40
+    love.graphics.setFont(App.fonts.medium); love.graphics.print("Medium: " .. sample, x, y); y=y+50
+    love.graphics.setFont(App.fonts.large); love.graphics.print("Large: " .. sample, x, y); y=y+60
+    love.graphics.setFont(App.fonts.title); love.graphics.print("Title: " .. sample, x, y); y=y+70
 end
 
 -- === 输入事件 ===

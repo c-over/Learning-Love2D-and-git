@@ -111,7 +111,7 @@ end
 
 -- === 绘制飘字 (独立函数) ===
 function GameUI.drawFloatTexts()
-    local font = Fonts.medium or love.graphics.getFont()
+    local font = App.fonts.medium or love.graphics.getFont()
     love.graphics.setFont(font)
     
     local w, h = love.graphics.getDimensions()
@@ -188,7 +188,7 @@ local function drawStatusBar()
         love.graphics.rectangle("fill", sX, drawY, sW * ratio, sH * 0.4, 6, 6)
 
         -- 文字
-        local font = Fonts.medium or love.graphics.getFont()
+        local font = App.fonts.medium or love.graphics.getFont()
         love.graphics.setFont(font)
         local text = string.format("%d / %d", math.floor(cur), math.floor(max))
         if label == "EXP" then text = string.format("%.1f%%", (cur/max)*100) end
@@ -271,7 +271,7 @@ local function drawStatusBar()
                 elseif id == "poison" then buffName = "中毒" end
                 
                 love.graphics.setColor(1, 1, 1)
-                love.graphics.setFont(Fonts.small or love.graphics.getFont())
+                love.graphics.setFont(App.fonts.small or love.graphics.getFont())
                 
                 -- 文字左对齐 (避开图标)
                 love.graphics.print(buffName, bsx + bsh + 5, bsy + 5)
@@ -329,7 +329,7 @@ local function drawQuestGuide()
     local sArrowX, sArrowY = Layout.toScreen(vArrowX, vArrowY)
     
     -- === 绘制 ===
-    local font = Fonts.medium or love.graphics.getFont()
+    local font = App.fonts.medium or love.graphics.getFont()
     love.graphics.setFont(font)
     
     love.graphics.push()
@@ -404,7 +404,7 @@ function GameUI.draw()
                 else love.graphics.draw(img, sx+ss*0.1, sy+ss*0.1, 0, scale, scale) end
             end
             if item.count > 1 then
-                love.graphics.setFont(Fonts.small)
+                love.graphics.setFont(App.fonts.small)
                 love.graphics.print(item.count, sx + ss - 15, sy + ss - 15)
             end
             if item.equipSlot then
@@ -416,7 +416,7 @@ function GameUI.draw()
         local keyNum = i
         if i == 10 then keyNum = 0 end
         love.graphics.setColor(1, 1, 1, 0.5)
-        love.graphics.setFont(Fonts.small)
+        love.graphics.setFont(App.fonts.small)
         love.graphics.print(keyNum, sx + 2, sy - 12)
         end
     end

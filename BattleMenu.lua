@@ -1,3 +1,4 @@
+local App = require("core.app")
 local BattleMenu = {}
 
 local Layout = require("layout")
@@ -186,8 +187,8 @@ local function drawIconButton(x, y, id, count, isEquipped, mpCost)
     end
     
     if isEquipped then love.graphics.setColor(0,1,0); love.graphics.print("E", sx+2, sy+2) end
-    if count and count > 1 then love.graphics.setColor(1,1,1); love.graphics.setFont(Fonts.small); love.graphics.print(count, sx+ss-15, sy+ss-15) end
-    if mpCost then love.graphics.setColor(0.4,0.6,1); love.graphics.setFont(Fonts.small); love.graphics.print(mpCost, sx+2, sy+ss-14) end
+    if count and count > 1 then love.graphics.setColor(1,1,1); love.graphics.setFont(App.fonts.small); love.graphics.print(count, sx+ss-15, sy+ss-15) end
+    if mpCost then love.graphics.setColor(0.4,0.6,1); love.graphics.setFont(App.fonts.small); love.graphics.print(mpCost, sx+2, sy+ss-14) end
     
     return isHover
 end
@@ -262,7 +263,7 @@ local function drawDynamicBar(entity, x, y, type, isFixed)
         end
     end
     
-    love.graphics.setFont(Fonts.small or love.graphics.getFont())
+    love.graphics.setFont(App.fonts.small or love.graphics.getFont())
     
     -- 文字居中逻辑 (创建一个足够宽的文本框，中心对齐血条中心)
     local textLayoutW = 600
@@ -480,7 +481,7 @@ function BattleMenu.draw()
     love.graphics.rectangle("line", slx, sly, slw, slh)
     
     love.graphics.setColor(1, 0.8, 0.2)
-    love.graphics.setFont(Fonts.medium)
+    love.graphics.setFont(App.fonts.medium)
     love.graphics.print("战斗记录", Layout.toScreen(logX + 10, logY + 10))
     
     -- 绘制日志内容
@@ -502,7 +503,7 @@ function BattleMenu.draw()
         if string.find(entry.text, "恢复") then love.graphics.setColor(0.6,1,0.6) end
         
         local drawY = logContentY + count * 20
-        love.graphics.setFont(Fonts.small)
+        love.graphics.setFont(App.fonts.small)
         love.graphics.print(">"..entry.text, Layout.toScreen(logX + 10, drawY))
         
         count = count + 1
@@ -517,7 +518,7 @@ function BattleMenu.draw()
     end
     
     -- G. 飘字
-    love.graphics.setFont(Fonts.large)
+    love.graphics.setFont(App.fonts.large)
     for i = #floatTexts, 1, -1 do
         local f = floatTexts[i]
         f.life = f.life - love.timer.getDelta()
