@@ -245,6 +245,44 @@ function Shots.start()
                 Debug.showUI = false
             end,
         },
+        {
+            -- 传送特效：落地瞬间的旋涡 + 光环 + 粒子 + 整屏闪光
+            scene = "game", file = "14_teleport_fx.png", frames = 24,
+            setup = function()
+                local Teleport = require("systems.teleport")
+                local Player = require("player")
+                Player.data.mp = Player.data.maxMp
+                Teleport.teleportTo(Player.data.x + 96, Player.data.y - 32, { free = true, noSave = true })
+            end,
+        },
+        {
+            -- 战斗普通攻击：刀光 + 冲击 + 火星
+            scene = "battle", file = "14b_battle_slash.png", frames = 14,
+            setup = function()
+                local Battle = require("battle")
+                Battle.enterBattle(1, {
+                    name = "史莱姆", hp = 80, maxHp = 80, attack = 3, level = 2,
+                    escapeChance = 0.5, isBoss = false,
+                })
+                require("systems.combat").attack()
+            end,
+        },
+        {
+            -- 战斗魔法：火球连击（爆炸 + 火苗 + 烟 + 地面冲击）
+            scene = "battle", file = "14c_battle_fireball.png", frames = 12,
+            setup = function()
+                local Battle = require("battle")
+                local Combat = require("systems.combat")
+                local MagicManager = require("MagicManager")
+                local Player = require("player")
+                Battle.enterBattle(1, {
+                    name = "史莱姆", hp = 120, maxHp = 120, attack = 3, level = 2,
+                    escapeChance = 0.5, isBoss = false,
+                })
+                Player.data.mp = Player.data.maxMp
+                Combat.useSkill(MagicManager.get(2))
+            end,
+        },
     }
 
     print("==== SHOTS START ====")

@@ -174,6 +174,10 @@ function Game.draw()
     -- 4. 工具层：挖掘进度
     Mining.draw(Camera, Game.tileSize)
 
+    -- 4.5 特效层（贴图动画 + 粒子）：压在世界与实体之上、HUD 之下
+    require("EffectManager").draw(Camera.x, Camera.y)
+    require("ui.fx").draw(Camera.x, Camera.y)
+
     -- 5. 最顶层 UI（状态栏 + 任务箭头 + 快捷栏）
     HUD.draw()
 end

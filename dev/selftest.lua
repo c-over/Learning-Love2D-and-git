@@ -709,6 +709,46 @@ function SelfTest.run()
         Player.data.mp = Player.data.maxMp
     end)
 
+    -- 特效编排：data/fx.json 能读、一次动作能拆成贴图+粒子+闪光、旧名字能退回单张动画
+    checkAction("fx presets", function()
+        local App = require("core.app")
+        local Fx = require("ui.fx")
+        local Teleport = require("systems.teleport")
+        local Player = require("player")
+
+        if not Fx.hasPreset("teleport") then error("data/fx.json 没加载到 teleport 编排") end
+        if not Fx.hasPreset("critical") then error("缺少 critical 编排") end
+
+        Fx.clear()
+        Fx.play("teleport", 0, 0)
+        if #Fx.queue == 0 then error("teleport 没排进贴图动画") end
+        if #Fx.flashes == 0 then error("teleport 没有整屏闪光") end
+
+        for _ = 1, 16 do Fx.update(1 / 60) end
+        if #Fx.particles == 0 then error("teleport 没生成粒子") end
+        App.draw()
+
+        -- data 里还没编排的名字（drop）要退回原来的单张动画
+        Fx.clear()
+        Fx.play("drop", 0, 0)
+        if #Fx.queue == 0 then error("旧名字没有退回单张动画") end
+
+        -- 传送 → 规则层发坐标 → 表现层播放（两个钩子各一次）
+        local prevOut, prevIn = Teleport.onTeleport, Teleport.onPlaceAnchor
+        local calls = {}
+        Teleport.onTeleport = function(fx, fy, tx, ty) calls[#calls + 1] = { fx, fy, tx, ty } end
+        Teleport.onPlaceAnchor = function() calls[#calls + 1] = "anchor" end
+        Teleport.teleportTo(Player.data.x + 64, Player.data.y, { free = true, noSave = true })
+        if #calls ~= 1 or calls[1][3] == nil then error("传送没有触发 onTeleport 钩子") end
+        Teleport.placeAnchor(Player.data.x, Player.data.y)
+        if calls[#calls] ~= "anchor" then error("放锚点没有触发 onPlaceAnchor 钩子") end
+        Teleport.onTeleport, Teleport.onPlaceAnchor = prevOut, prevIn
+
+        Fx.play("critical", 0, 0)
+        for _ = 1, 10 do App.update(1 / 60) end
+        App.draw()
+    end)
+
     -- 存档 schema：只写显式字段、派生字段一律不落盘、旧档能迁移
     checkAction("save schema", function()
         local Save = require("systems.save")

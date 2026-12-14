@@ -4,6 +4,7 @@ local Game = require("game")
 local Battle = require("battle")
 local BattlePanel = require("ui.battle_panel")
 local EffectManager = require("EffectManager")
+local Fx = require("ui.fx")
 local Scene = require("core.scene")
 
 return Scene.new("battle", {
@@ -14,6 +15,7 @@ return Scene.new("battle", {
         Game.draw()
         BattlePanel.draw()
         EffectManager.draw(0, 0)
+        Fx.draw(0, 0) -- 战斗里的粒子也走 800×600 虚拟坐标
     end,
     keypressed = function(key)
         BattlePanel.keypressed(key)

@@ -324,6 +324,18 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - `dev/debug_panel.lua` 删掉第三页「传送」（按钮表、按建筑跳转、`Debug.teleportToBoss` 一并移除），只留「功能」「剧情」两页；注释写明传送已并入 M 地图，调试模式下地图全图可见且点击不扣蓝。
 - 验证：冒烟 40/40（新增 `teleport anchors`、`teleport mp`、`exploration fog`、`world map teleport`，`save schema` 补 anchors/visited 断言）；截图加 `13_map_teleport.png` / `13b_map_debug.png`（共 22 张）。调优过程：雾最初只露出一小块，`revealAround` 半径 1→2、截图脚本沿路 `markPixel` 模拟走过；调试页截图被调试面板挡住，setup 里关掉 `showUI`；默认缩放 6→8 才看得清锚点与出生点。
 
+### 2026-12-14：特效编排层 + 传送/战斗表现（P10）
+
+原来的特效是「一个事件换一张贴图动画」：`EffectManager.spawn(name)` 直接播 `data/effects.json` 里那段动画，砍一刀就是一段白色星芒，火球就是一朵蘑菇云，传送则什么都没有。素材表里其实还有大量没用过的动画（旋涡、环、火星、烟、地面冲击盘）。
+
+- 新增 `data/effects.json` 的 15 段帧窗口（`vortex`/`ring_burst`/`sparkle`/`flash_star`/`smoke_cloud`/`ground_ring`/`ember`/`slash_wide`/`fire_blast`/`impact_burst`/`claw`…），全部是逐行核对过素材表后挑的，不新画图。
+- 新增 `ui/fx.lua` + `data/fx.json`：一次动作 = 多张带延迟的贴图动画（可缩放/位移/角度/颜色/透明度）+ 程序化粒子（点/火星，带重力与拖拽）+ 整屏闪光 + 一次性音效。没有编排的名字自动退回老的单张动画，所以数据可以逐步升级。
+- 传送：出/入两端各一套编排（旋涡 + 光环 + 亮点 + 青闪），锚点放置也有小一圈的青色光环；规则层 `systems/teleport.lua` 只加两个钩子 `onTeleport/onPlaceAnchor`，接线在 `main.lua`，规则本身不认识特效。
+- 战斗：普攻 = 新月刀光 + 冲击 + 火星，暴击 = 加大刀光 + 星芒 + 光环 + 更亮的整屏闪；火球 = 火团 + 火星 + 烟 + 地焰；终极爆裂保留蘑菇云但缩小并加地面冲击盘；敌方物理攻击、爪击、毒/治疗各有编排。
+- 层序：世界特效画在实体之上、HUD 之下；战斗特效画在面板之上（面板那层黑罩会压暗底下的东西）；整屏闪光走全局 draw hook，压在所有 UI 之上。
+- 调参踩的坑：编排里的 `scale` 必须按「64px 格子的倍率」解释，不能再乘调用方传的 `2`（那是旧接口的语义），否则整套编排被放大两倍糊成一团白；素材里的「烟」其实是一缕轻烟（加色模式下变成白色弧线），换成蘑菇烟才像烟；刀光素材本体偏左下，需要固定偏移，随机旋转会让弧线飞到目标外面。
+- 验证：冒烟 41/41（新增 `fx presets`：fx.json 能读、一次编排会排进贴图+粒子+闪光、旧名字能退回、传送/放锚点的钩子各触发一次）；截图加 `14_teleport_fx` / `14b_battle_slash` / `14c_battle_fireball`（共 25 张）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。

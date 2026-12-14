@@ -101,6 +101,7 @@ function love.load(args)
     PauseMenu.load()
     Crafting.load()
     EffectManager.load()
+    require("ui.fx").load()
     ItemManager.preloadAll()
     StoryManager.load()
     require("systems.quests").load()
@@ -109,7 +110,19 @@ function love.load(args)
     -- 与场景无关、每帧都要跑的系统
     App.addGlobalUpdate(Floats.update)
     App.addGlobalUpdate(EffectManager.update)
+    App.addGlobalUpdate(require("ui.fx").update)
     App.addGlobalUpdate(Player.updateBuffs)
+
+    -- 传送/放锚点的特效：规则层只发坐标，演成什么样由 ui/fx.lua 决定
+    local Teleport = require("systems.teleport")
+    local Fx = require("ui.fx")
+    Teleport.onTeleport = function(fromX, fromY, toX, toY)
+        Fx.play("teleport", fromX, fromY)
+        Fx.play("teleport_in", toX, toY, nil, 1, nil, { delay = 0.18 })
+    end
+    Teleport.onPlaceAnchor = function(x, y)
+        Fx.play("anchor_place", x, y)
+    end
 
     -- 场景之上的公共图层：调试面板 → 飘字（顺序与旧 main 一致）
     if DebugOverlay then
@@ -118,6 +131,7 @@ function love.load(args)
         App.mouseGuard = DebugOverlay.mousepressed
     end
     App.addDrawHook(Floats.draw)
+    App.addDrawHook(Fx.drawOverlay) -- 传送/暴击的整屏闪光，压在所有 UI 之上
 
     App.switchTo("title")
     App.fadeIn(1.5)

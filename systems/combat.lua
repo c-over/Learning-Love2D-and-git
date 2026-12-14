@@ -153,8 +153,11 @@ function Combat.attack()
 
     emit({ kind = "shake", amount = isCrit and 8 or 3 })
     log("你攻击了 " .. enemy.name)
-    floatText(isCrit and ("暴击 " .. dmg) or tostring(dmg), "enemy", isCrit and { 1, 1, 0 } or { 1, 1, 1 })
-    effect("sword", "enemy", { 1, 1, 1 }, 2, math.random() * math.pi * 2)
+    floatText(isCrit and ("暴击 " .. dmg) or tostring(dmg), "enemy", isCrit and { 1, 1, 0.4 } or { 1, 1, 1 })
+    -- 暴击换一套更重的编排（刀光更大、多一圈光环、整屏闪一下）
+    effect(isCrit and "critical" or "sword", "enemy",
+        isCrit and { 1, 0.95, 0.6 } or { 1, 1, 1 },
+        isCrit and 2.6 or 2, math.random() * math.pi * 2)
     emit({ kind = "flash", time = 0.15 })
     anim("hurt", 0.5)
 

@@ -17,6 +17,11 @@ Teleport.BASE_ANCHORS = 1      -- 1 级时能放几个锚点
 Teleport.LEVEL_PER_ANCHOR = 3  -- 之后每 3 级 +1
 Teleport.MAX_ANCHORS = 8       -- 再高也封顶
 
+-- 表现层钩子：规则不认识特效，由 main.lua 把它们接到 ui/fx.lua。
+-- 留成 nil 时规则照常工作（冒烟测试里可以不装特效）。
+Teleport.onTeleport = nil      -- (fromX, fromY, toX, toY)
+Teleport.onPlaceAnchor = nil   -- (x, y)
+
 -- 魔法定义（从 MagicManager 拿，避免两处写死 mp）
 function Teleport.spell()
     local MagicManager = require("MagicManager")
@@ -70,8 +75,12 @@ function Teleport.placeAnchor(x, y)
     if not ok then return false, msg end
 
     local anchors = Teleport.anchors()
-    table.insert(anchors, { x = x or (Player.data.x or 0), y = y or (Player.data.y or 0) })
+    local ax = x or (Player.data.x or 0)
+    local ay = y or (Player.data.y or 0)
+    table.insert(anchors, { x = ax, y = ay })
     Config.save()
+
+    if Teleport.onPlaceAnchor then Teleport.onPlaceAnchor(ax, ay) end
 
     return true, ("锚点已放置（%d/%d）"):format(#anchors, Teleport.maxAnchors())
 end
@@ -119,10 +128,13 @@ function Teleport.teleportTo(x, y, opts)
         Player.data.mp = math.max(0, (Player.data.mp or 0) - cost)
     end
 
+    local fromX, fromY = Player.data.x, Player.data.y
     Player.data.x, Player.data.y = safeX, safeY
     Exploration.revealAround(safeX, safeY, tileSize, 2)
 
     if not opts.noSave then Config.save() end
+
+    if Teleport.onTeleport then Teleport.onTeleport(fromX, fromY, safeX, safeY) end
 
     return true, ("已传送（%d, %d）"):format(math.floor(safeX), math.floor(safeY)), safeX, safeY
 end

@@ -8,7 +8,7 @@ local Player = require("player")
 local Config = require("config")
 local ItemManager = require("ItemManager")
 local MagicManager = require("MagicManager")
-local EffectManager = require("EffectManager")
+local Fx = require("ui.fx")
 local Combat = require("systems.combat")
 
 local BattlePanel = {}
@@ -118,7 +118,7 @@ function BattlePanel.consumeEvents()
 
         elseif ev.kind == "effect" then
             local x, y = anchorPos(ev.at)
-            EffectManager.spawn(ev.name, x, y, ev.color, ev.scale, ev.angle)
+            Fx.play(ev.name, x, y, ev.color, ev.scale, ev.angle)
 
         elseif ev.kind == "flash" then
             BattlePanel.visual.flashTimer = ev.time or 0.15

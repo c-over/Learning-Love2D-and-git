@@ -3,7 +3,7 @@
 一个用 LÖVE 11.5 写的 2D 角色扮演 + 生存建造小游戏：程序化生成的无限地图、砍树挖矿、
 商店交易、回合制战斗、任务链。
 
-当前版本：**v0.3.0**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
+当前版本：**v0.3.1**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
 
 ## 运行
 
@@ -37,11 +37,11 @@
 ```
 main.lua              组合根：装配场景与系统，只做转发
 core/                 引擎层：app（场景/输入）、assets、scene、dev_gate、version
-ui/                   界面层：coords（虚拟 800×600）、widgets、grid、world_map、hud/、pause/、shop/
+ui/                   界面层：coords（虚拟 800×600）、widgets、grid、world_map、fx（特效编排）、hud/、pause/、shop/
 scenes/               场景适配器：title / game / battle / shop / settings / gameover / map
 world/                camera
 systems/              combat(规则)、mining、save、quests、item_effects、exploration、teleport
-data/                 内容数据：items / recipes / magic / story / shop / monsters / structures / quests
+data/                 内容数据：items / recipes / magic / story / shop / monsters / structures / quests / effects / fx
 dev/                  开发工具（调试面板、素材查看器、地图编辑、冒烟测试、截图），不进发行包
 tools/                package_release.ps1 打包脚本
 ```
@@ -54,17 +54,31 @@ tools/                package_release.ps1 打包脚本
 # 冒烟测试：逐个场景跑帧，输出 [OK]/[FAIL]，不写真实存档
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --smoke
 
-# 截图：22 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
+# 截图：25 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --shots
 ```
 
 `dev/` 里的工具只在「源码目录运行」时可用；打包后的 `.love` / exe 里没有这些文件，
 `core/dev_gate.lua` 会自动关掉它们（按 F3/F4 不会有反应）。
 
+## 特效
+
+一次动作（砍一刀、放火球、传送落地）不是一个贴图，而是一小段编排：
+
+- `data/effects.json`：贴图动画的帧窗口（哪张表、第几行第几列、几帧、多久、音效）；
+- `data/fx.json`：编排。`sprites` 是带延迟的多张动画（可给缩放、位移、角度、颜色、透明度），
+  `particles` 是程序化粒子（数量、扩散、速度、寿命、重力、点或火星），`flash` 是整屏闪光，`sound` 只放一次；
+- `ui/fx.lua`：按编排在正确的时间点生成动画和粒子，粒子的速度/重力/淡出都在这里；
+- 规则层（`systems/combat.lua`、`systems/teleport.lua`）只发名字和坐标。名字在 `fx.json` 里没有编排时，
+  自动退回「单张动画」的老路径，所以可以一个个升级，不会一次性全坏。
+
+`assets/effects.png` 与 `assets/effects_physical.png` 是主要素材表；新增动画时优先在这两张里挑帧窗口，
+再在 `fx.json` 里组合，不用为每个技能单独画图。
+
 ## 打包
 
 ```powershell
-# 出 build\firstgame_ver0.3.0.love
+# 出 build\firstgame_ver0.3.1.love
 pwsh -File tools/package_release.ps1
 # 再拼一个独立 exe
 pwsh -File tools/package_release.ps1 -Exe
