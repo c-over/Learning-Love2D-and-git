@@ -3,7 +3,7 @@
 一个用 LÖVE 11.5 写的 2D 角色扮演 + 生存建造小游戏：程序化生成的无限地图、砍树挖矿、
 商店交易、回合制战斗、任务链。
 
-当前版本：**v0.4.0**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
+当前版本：**v0.5.0**（版本号写在根目录 `VERSION` 文件里，标题界面与启动日志都读它）
 
 ## 运行
 
@@ -39,7 +39,7 @@ main.lua              组合根：装配场景与系统，只做转发
 core/                 引擎层：app（场景/输入）、assets、scene、dev_gate、version
 ui/                   界面层：coords（虚拟 800×600）、widgets、grid、world_map、fx（特效编排）、hud/、pause/、shop/
 scenes/               场景适配器：title / game / battle / shop / settings / gameover / map
-world/                camera、props（村庄/木桥/天然水晶）、anchors（玩家锚点）、crystal（水晶绘制）
+world/                camera、anim（贴图帧动画）、props（村庄/木桥/天然水晶）、anchors（玩家锚点）、crystal（水晶绘制）
 systems/              combat(规则)、mining、save、quests、item_effects、exploration、teleport
 data/                 内容数据：items / recipes / magic / story / shop / monsters / structures / quests / effects / fx
 dev/                  开发工具（调试面板、素材查看器、地图编辑、冒烟测试、截图），不进发行包
@@ -54,7 +54,7 @@ tools/                package_release.ps1 打包脚本
 # 冒烟测试：逐个场景跑帧，输出 [OK]/[FAIL]，不写真实存档
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --smoke
 
-# 截图：28 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
+# 截图：30 张 PNG 落到 %APPDATA%\LOVE\firstgame2\shots\
 & "E:\Programs\LOVE\lovec.exe" "<项目>" --shots
 ```
 
@@ -71,7 +71,7 @@ tools/                package_release.ps1 打包脚本
   桥面下仍是水格，靠 `Props.isOnBridge` 豁免碰撞，所以能走上去。
 - **道路**：`map.lua` 里一条细噪声窄带（宽 1–2 格）铺土路，沙漠草原都有，无限延伸；村庄和桥两端也会铺路连上去。
 - **玩家锚点**：`Z` 放的水晶现在真的在世界里——朝面向让出一格、对齐格子、占一小块碰撞盒（14×18），
-  不占整格所以贴边走不卡；房屋和天然水晶是整格阻挡。
+  不占整格所以贴边走不卡；房屋和天然水晶也走像素碰撞盒（房子 = 贴图矩形，水晶 = 中间小盒），不再整格阻挡。
 
 挖穿树石后恢复成这一格**原本的地面**（`Map.groundTypeAt`），沙地还是沙地，不会莫名其妙变草地。
 
@@ -89,10 +89,23 @@ tools/                package_release.ps1 打包脚本
 `assets/effects.png` 与 `assets/effects_physical.png` 是主要素材表；新增动画时优先在这两张里挑帧窗口，
 再在 `fx.json` 里组合，不用为每个技能单独画图。
 
+## 角色与素材
+
+所有会动的角色（主角、NPC、怪、Boss）走同一套 `world/anim.lua`：`def` 里写帧尺寸、缩放、
+方向排布（行或列）、每个状态用哪几帧、fps、帧内锚点；`Anim.draw(anim, x, y)` 传的是**脚底中心**，
+所以换贴图、换缩放都不用改绘制代码。
+
+- 主角 / 商人 / 哥布林 / 蝙蝠 / 魔王来自 **NinjaAdventure Asset Pack**（作者 Pixel-Boy，CC0 公共领域，
+  可商用可改），16×16 帧；主角按 3 倍绘制（约 48px，一格半高），碰撞盒只有脚下的 20×14。
+- 史莱姆沿用 `assets/monsters/slime.png`（8 帧）。
+- 房屋 / 木桥 / 树木来自 Sprout Lands 与项目自带的 `tiles.png`。
+
+`App.flags.grid = true` 会在世界层叠一层 32px 网格，用来核对房屋、道路有没有压在格子上。
+
 ## 打包
 
 ```powershell
-# 出 build\firstgame_ver0.4.0.love
+# 出 build\firstgame_ver0.5.0.love
 pwsh -File tools/package_release.ps1
 # 再拼一个独立 exe
 pwsh -File tools/package_release.ps1 -Exe

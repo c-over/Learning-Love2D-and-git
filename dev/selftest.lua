@@ -959,18 +959,36 @@ function SelfTest.run()
             end
         end
 
-        -- 史莱姆有贴图，quad 必须建出来（否则 Battle 里会退化成色块）
-        local slime
-        for _, t in ipairs(Monster.types) do
-            if t.key == "slime" then slime = t end
+        -- 三种怪都必须有贴图动画（贴图 + 帧定义 + 碰撞盒），不能退化成色块
+        for _, key in ipairs({ "slime", "goblin", "bat" }) do
+            local t
+            for _, mt in ipairs(Monster.types) do
+                if mt.key == key then t = mt end
+            end
+            if not t then error("数据里没有 " .. key) end
+            if not t.animDef then error(key .. " 缺贴图定义") end
+            if type(t.animDef.clips) ~= "table" or type(t.animDef.clips.walk) ~= "table" then
+                error(key .. " 缺 walk 帧序列")
+            end
+            if #t.animDef.clips.walk < 2 then error(key .. " 行走帧太少") end
+            if type(t.w) ~= "number" or t.w <= 0 or type(t.h) ~= "number" or t.h <= 0 then
+                error(key .. " 碰撞盒非法")
+            end
+            if not love.filesystem.getInfo(t.animDef.path) then
+                error(key .. " 贴图文件不存在: " .. tostring(t.animDef.path))
+            end
         end
-        if not slime then error("数据里没有 slime") end
-        if not slime.texture or not slime.quads or #slime.quads < 8 then
-            error("史莱姆贴图/quad 没准备好")
-        end
-        if type(slime.animData) ~= "table" or type(slime.animData.idle) ~= "table" then
-            error("史莱姆动画帧配置没加载")
-        end
+
+        -- 实例各自持有动画状态（同类型怪不会同步踏步）
+        Monster.list = {}
+        local a = Monster.spawnAt("goblin", 0, 0, 32)
+        local b = Monster.spawnAt("goblin", 4, 0, 32)
+        if not a or not b or not a.anim or not b.anim then error("怪物没建出动画实例") end
+        if a.anim == b.anim then error("同类型怪共用了一个动画对象") end
+        local Anim = require("world.anim")
+        Anim.tick(a.anim, 0.5, "right", "walk")
+        if a.anim.dir ~= "right" or a.anim.state ~= "walk" then error("怪物动画没有跟着朝向/状态走") end
+        Monster.list = {}
 
         -- BOSS：数据里的 hp/attack 必须落到对象上（deathCount=0，不被难度放大）
         Monster.list = {}
@@ -1091,6 +1109,80 @@ function SelfTest.run()
             local gx, gy = math.floor(c.x / 32), math.floor(c.y / 32)
             if not Props2.isTileBlocked(gx, gy) then error("天然水晶没有碰撞格") end
         end
+    end)
+
+    -- 房屋：贴图必须压在 3 格块中心（不再整栋左偏半格），碰撞盒和贴图一样大
+    checkAction("house grid align", function()
+        local Props = require("world.props")
+
+        Props.clear()
+        Props.ensureAround(0, 0)
+        local houses = Props.houses()
+        if #houses == 0 then error("附近没有房子，无法验证对齐") end
+
+        for _, h in ipairs(houses) do
+            -- 底部中点应该落在格子中心（x = n*32 + 16）
+            local off = (h.x - 16) % 32
+            if off ~= 0 then
+                error(string.format("房子没对齐网格: x=%s 偏移 %s", tostring(h.x), tostring(off)))
+            end
+            local b = h.box
+            if not b then error("房子没有碰撞盒") end
+            if math.abs((b.x + b.w / 2) - h.x) > 0.01 then error("碰撞盒没和贴图居中对齐") end
+            if math.abs((b.y + b.h) - h.y) > 0.01 then error("碰撞盒底边没和贴图底边对齐") end
+            if b.w ~= h.w or b.h ~= h.h then error("碰撞盒尺寸和贴图不一致") end
+        end
+    end)
+
+    -- 房子的像素碰撞：屋顶区域挡住玩家，门前一格还能站人
+    checkAction("house pixel collision", function()
+        local Props = require("world.props")
+        local Core = require("core")
+
+        Props.clear()
+        Props.ensureAround(0, 0)
+        local h = Props.houses()[1]
+        if not h then error("附近没有房子") end
+
+        if Core.isPositionSafe(h.x - 10, h.y - h.h + 10, 20, 14) ~= false then
+            error("屋顶区域没有挡住玩家")
+        end
+        if Props.isBlocked(h.x - 10, h.y + 2, 20, 14) then
+            error("房子底边往外也挡住了，人会贴着房子走不动")
+        end
+    end)
+
+    -- 角色贴图：主角/NPC 的帧、方向、尺寸都对得上
+    checkAction("actor sprites", function()
+        local Anim = require("world.anim")
+        for _, path in ipairs({
+            "assets/actors/hero_walk.png",
+            "assets/actors/hero_idle.png",
+            "assets/actors/villager_walk.png",
+        }) do
+            if not love.filesystem.getInfo(path) then error("角色贴图缺失: " .. path) end
+        end
+
+        local hero = Anim.new({
+            path = "assets/actors/hero_walk.png",
+            sheets = { idle = "assets/actors/hero_idle.png" },
+            fw = 16, fh = 16, scale = 3,
+            dirAxis = "col",
+            dirIndex = { down = 0, up = 1, left = 2, right = 3 },
+            clips = { idle = { 1 }, walk = { 1, 2, 3, 4 } },
+            fps = { idle = 1, walk = 9 },
+        })
+        if hero.fh * hero.scale <= 32 then error("主角还是太小（不到一格半）") end
+
+        for _, d in ipairs({ "down", "up", "left", "right" }) do
+            local q = Anim.quadFor(hero, d, "walk", 1)
+            if not q then error("主角缺方向: " .. d) end
+        end
+
+        local f0 = hero.frame
+        Anim.tick(hero, 0.2, "down", "walk")
+        if hero.frame == f0 then error("主角行走动画没有推进") end
+        if hero.dir ~= "down" or hero.state ~= "walk" then error("主角动画状态没跟上") end
     end)
 
     -- 玩家自己放的锚点：朝面向让出一格、不压在玩家身上、而且真的挡人

@@ -10,7 +10,7 @@ local Mining = require("systems.mining")
 local Exploration = require("systems.exploration")
 local HUD = require("ui.hud")
 local Player = require("player")
-local PlayerAnimation = require("PlayerAnimation")
+local Anim = require("world.anim")
 local Monster = require("monster")
 local Merchant = require("merchant")
 local ShopUI = require("shop_ui")
@@ -27,6 +27,20 @@ Game.player = nil
 Game.nearMerchant = nil
 Game.nearCrystal = nil
 Game.isMoving = false
+
+-- 主角贴图：NinjaAdventure（CC0）16×16 帧，绘制放大 3 倍 → 约 48px 高（1.5 格），
+-- 比原来的 32px 小人明显大一圈；碰撞只取脚下一小块（20×14），不会被头挡住走位。
+local HERO_ANIM = {
+    path = "assets/actors/hero_walk.png",
+    sheets = { idle = "assets/actors/hero_idle.png" },
+    fw = 16, fh = 16, scale = 3,
+    dirAxis = "col",
+    dirIndex = { down = 0, up = 1, left = 2, right = 3 },
+    clips = { idle = { 1 }, walk = { 1, 2, 3, 4 } },
+    fps = { idle = 1, walk = 9 },
+}
+
+Game.playerW, Game.playerH = 20, 14
 
 -- ===== 掉落 =====
 local DROP_TABLE = {
@@ -91,11 +105,12 @@ function Game.load()
     Crystal.reset()
 
     -- 运行时字段（不进存档）
-    Player.data.w = Player.data.w or 16
-    Player.data.h = Player.data.h or 20
+    -- 碰撞盒在脚下：20×14，贴图 48px 高从脚底往上长，视觉和手感才对得上
+    Player.data.w = Game.playerW
+    Player.data.h = Game.playerH
     Player.data.speed = Player.data.speed or 240
     -- 存档不存 image/quad userdata，必须重建动画
-    Player.data.anim = PlayerAnimation.load("assets/Character/Idle.png", "assets/Character/Walk.png", 32, 32)
+    Player.data.anim = Anim.new(HERO_ANIM)
 
     HUD.load()
 
@@ -130,7 +145,8 @@ function Game.update(dt)
     Camera.follow(Game.player)
 
     Game.isMoving = Core.updatePlayerMovement(Game.player, dt, Game.tileSize)
-    PlayerAnimation.update(Game.player.anim, dt, Game.isMoving, { "down", "up", "right", "left" })
+    -- 朝向由 Core 写进 anim.dir（按键方向），这里只推进帧
+    Anim.tick(Game.player.anim, dt, Game.player.anim.dir, Game.isMoving and "walk" or "idle")
 
     -- 走过的地块记进「已探索」，地图界面只显示这些区域
     Exploration.markPixel(Game.player.x, Game.player.y, Game.tileSize)
@@ -165,17 +181,33 @@ function Game.draw()
     -- 1. 地图（水面、地面、树石）
     Map.draw(Camera.x, Camera.y)
 
+    -- 1.1 调试网格（App.flags.grid）：检查房屋/道路有没有压在格子上
+    if App.flags.grid then
+        love.graphics.setColor(1, 1, 1, 0.16)
+        local ts = Game.tileSize
+        local w, h = love.graphics.getDimensions()
+        local x0 = -Camera.x % ts
+        local y0 = -Camera.y % ts
+        for x = x0, w, ts do love.graphics.line(x, 0, x, h) end
+        for y = y0, h, ts do love.graphics.line(0, y, w, y) end
+        love.graphics.setColor(1, 1, 1)
+    end
+
     -- 1.5 桥面与房屋（桥压在水上、房子压在草地上）
     Props.drawGround(Camera.x, Camera.y)
     Props.drawBuildings(Camera.x, Camera.y)
 
-    -- 2. 玩家
-    local spriteOffset = (32 - Game.player.w) / 2
-    love.graphics.setColor(1, 1, 1)
-    PlayerAnimation.draw(Game.player.anim,
-        Game.player.x - spriteOffset - Camera.x,
-        Game.player.y - (32 - Game.player.h) - Camera.y,
-        Game.isMoving)
+    -- 2. 玩家：贴图以「脚下中心」为锚点，挖掘时给一点左右抖动当挥砍动作
+    local p = Game.player
+    local feetX = p.x + p.w / 2 - Camera.x
+    local feetY = p.y + p.h - Camera.y
+    local swingX = 0
+    if Mining.isActive() then
+        swingX = math.sin(love.timer.getTime() * 26) * 2
+    end
+
+    Anim.shadow(feetX, feetY, 12, 4, 0.2)
+    Anim.draw(p.anim, feetX, feetY, { offsetX = swingX })
 
     -- 3. 实体（怪物、商人、掉落物），必须在 UI 之前
     Monster.draw(Camera.x, Camera.y)

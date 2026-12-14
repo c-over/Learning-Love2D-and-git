@@ -19,18 +19,14 @@
       "range": 100,
       "escapeChance": 0.8,
       "reward": { "exp": 20, "gold": 5 },
-      "offsetY": -10,
-      "texture": "assets/monsters/slime.png",
-      "anim": {
-        "cols": 8,
-        "rows": 1,
-        "frames": {
-          "idle": [1, 2],
-          "walk": [3, 4, 5],
-          "attack": [3, 4, 5],
-          "hurt": [6, 7],
-          "die": [8]
-        }
+      "color": [0.35, 0.85, 0.45],
+      "visual": {
+        "texture": "assets/monsters/slime.png",
+        "fw": 16, "fh": 16, "scale": 3,
+        "dirAxis": "row",
+        "clips": { "idle": [1, 2], "walk": [3, 4, 5] },
+        "fps": { "idle": 4, "walk": 9 },
+        "boxW": 26, "boxH": 18
       }
     },
     {
@@ -44,7 +40,16 @@
       "range": 150,
       "escapeChance": 0.5,
       "reward": { "exp": 40, "gold": 10 },
-      "color": [0, 0.8, 0.2]
+      "color": [0.8, 0.35, 0.25],
+      "visual": {
+        "texture": "assets/monsters/beast.png",
+        "fw": 16, "fh": 16, "scale": 3,
+        "dirAxis": "col",
+        "dirIndex": { "down": 0, "up": 1, "left": 2, "right": 3 },
+        "clips": { "idle": [1], "walk": [1, 2, 3, 4] },
+        "fps": { "idle": 2, "walk": 9 },
+        "boxW": 26, "boxH": 20
+      }
     },
     {
       "key": "bat",
@@ -58,7 +63,17 @@
       "escapeChance": 0.3,
       "reward": { "exp": 60, "gold": 15 },
       "aiType": "bat",
-      "color": [0, 0.2, 0.8]
+      "color": [0.35, 0.55, 0.9],
+      "fly": true,
+      "visual": {
+        "texture": "assets/monsters/eye.png",
+        "fw": 16, "fh": 16, "scale": 2,
+        "dirAxis": "col",
+        "dirIndex": { "down": 0, "up": 1, "left": 2, "right": 3 },
+        "clips": { "idle": [1], "walk": [1, 2, 3, 4] },
+        "fps": { "idle": 3, "walk": 10 },
+        "boxW": 18, "boxH": 14
+      }
     }
   ],
   "boss": {
@@ -68,11 +83,18 @@
     "attack": 30,
     "speed": 40,
     "range": 300,
-    "width": 64,
-    "height": 64,
     "color": [0.8, 0, 0],
     "aiType": "demon_king",
     "escapeChance": 0,
-    "reward": { "coin": 5000 }
+    "reward": { "coin": 5000 },
+    "visual": {
+      "texture": "assets/monsters/boss_demon.png",
+      "fw": 50, "fh": 50, "scale": 2,
+      "ax": 25, "ay": 44,
+      "dirAxis": "row",
+      "clips": { "idle": [1, 2, 3, 4, 5], "walk": [1, 2, 3, 4, 5] },
+      "fps": { "idle": 5, "walk": 7 },
+      "boxW": 56, "boxH": 34
+    }
   }
 }

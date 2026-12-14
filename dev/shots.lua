@@ -362,6 +362,46 @@ function Shots.start()
                 Teleport.placeAnchor(Teleport.anchorCell())
             end,
         },
+        {
+            -- 角色总览：主角 + 商人 + 三种怪，检查新贴图的尺寸/风格/影子
+            scene = "game", file = "17_actors.png", frames = 50,
+            setup = function()
+                local Player = require("player")
+                local Props = require("world.props")
+                local Monster = require("monster")
+                Props.ensureAround(0, 0)
+                local c = Props.crystals()[1]
+                if c then
+                    local lx, ly = Props.landingNear(c)
+                    Player.data.x, Player.data.y = lx or c.x, ly or (c.y + 32)
+                end
+                Player.data.anim.dir = "down"
+                local gx = math.floor(Player.data.x / 32)
+                local gy = math.floor(Player.data.y / 32)
+                Monster.list = {}
+                Monster.spawnAt("slime", gx + 3, gy + 1, 32)
+                Monster.spawnAt("goblin", gx + 5, gy - 1, 32)
+                Monster.spawnAt("bat", gx + 2, gy - 2, 32)
+            end,
+        },
+        {
+            -- 房屋压网格：打开调试网格，站在房子正下方看对齐
+            scene = "game", file = "18_house_grid.png", frames = 40,
+            setup = function()
+                local App = require("core.app")
+                local Player = require("player")
+                local Props = require("world.props")
+                local Core = require("core")
+                Props.ensureAround(0, 0)
+                local h = Props.houses()[1]
+                if h then
+                    local px, py = Core.findSpawnPoint(h.x - 10, h.y + 6, 12)
+                    Player.data.x, Player.data.y = px, py
+                end
+                Player.data.anim.dir = "down"
+                App.flags.grid = true
+            end,
+        },
     }
 
     print("==== SHOTS START ====")

@@ -353,6 +353,20 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 - `ui/world_map.lua`：地图上画房屋（棕色方块）和天然水晶（青绿菱形），同样受「只显示去过区域」约束。
 - 验证：冒烟 45/45（新增 `props generation`（同扇区重建一致、水晶有碰撞格）、`anchor collision`（让出一格/不压玩家/挡人）、`sand ground restored`、`crystal free teleport`）；截图加 `15_village` / `15b_bridge` / `16_anchor_world`（共 28 张）。截图脚本顺手修了「13b 打开调试后红框漏到后面所有截图」的老问题（`gotoEntry` 默认关调试）。
 
+### 2026-12-14：角色与怪物的贴图/动画，房屋压回网格（P12）
+
+这一轮解决「小人太小、碰撞箱对不上、怪和 NPC 是色块、房子没对齐网格」四件事，素材统一到一套。
+
+- 素材：NinjaAdventure Asset Pack（Pixel-Boy，CC0，可商用可改），16×16 帧。主角 `Boy`（walk + idle）、NPC `Villager`（walk）、怪 `Beast`（哥布林）/ `Eye`（蝙蝠）、Boss `DemonCyclop`（魔王）；史莱姆沿用原来的 8 帧贴图，一起并进新动画系统。
+- 新增 `world/anim.lua`：一套「贴图 → 动画」的最小实现。`def` 描述帧尺寸/缩放/方向排布（行或列）/每个状态的帧序列/fps/帧内锚点；`draw` 传的是**脚底中心**，所以换贴图、换缩放都不用改调用方。取代 `PlayerAnimation.lua`（已删除）。
+- 主角：32px 小人 → 48px（16px 帧 ×3），碰撞盒由 16×20 改成脚下的 20×14，贴图从脚底往上长，视觉和手感终于对得上；挖掘时左右轻抖一下当挥砍。
+- NPC：商人从黄色矩形 → 村民行走图（×3），带脚下影子 + 待机轻微浮动。
+- 怪物：`data/monsters.json` 新增 `visual` 段（贴图/帧/缩放/方向/帧序列/碰撞盒）；每只怪各自持有动画实例（同类型不会同步踏步），朝向跟速度走，会飞的（蝙蝠）带上下浮动；Boss 换成 50×50 帧 ×2 的独眼魔王。
+- 房屋对齐：`addHouse` 的底部中点从「第一格的中心」改成「3 格块中心」（`gx*32+48`），整栋房子不再左偏半格。
+- 房屋/水晶碰撞：不再整格阻挡，改成每个 prop 自带像素碰撞盒（房子 = 贴图矩形，水晶 = 中间 14×18 小盒），`core.isPositionSafe` 先查 `Props.isBlocked`；整格标记只留给「别在这里刷怪 / 别把传送落点选进来」。
+- 调试：`App.flags.grid` 打开后世界层画 32px 网格线，核对房屋/道路是否压格。
+- 验证：冒烟 48/48（`monster data` 改成检查三种怪的贴图动画；新增 `house grid align`、`house pixel collision`、`actor sprites`）；截图加 `17_actors` / `18_house_grid`（共 30 张）。
+
 ### 遗留（下一步）
 
 1. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
@@ -369,3 +383,29 @@ LÖVE 11 没有 rename，所以做不到真正原子；但「临时档先校验 
 
 
 
+
+## 四、下一轮：删除回合制战斗（P13）
+
+用户已确认要砍掉回合制战斗，把游戏往「走位 + 动作」方向做。这一轮只做准备，不动手删。
+删之前先按下面的清单过一遍，避免把探索/商店/任务链一起拆坏。
+
+**要删**
+- `battle.lua`（战斗状态机）、`scenes/battle.lua`、`ui/battle_panel.lua`、`systems/combat.lua`
+- `data/magic.json` 里只服务战斗的条目（伤害/消耗/目标），传送魔法必须留下
+- `data/monsters.json` 的 `attack` / `debuffAttack` / `escapeChance` / `reward.exp` 等战斗数值（探索用不到；`reward` 里的掉落要保留/迁移）
+- `game.lua` 的 `Battle.enterBattle` 接触触发与 `require("battle")`
+- `main.lua` / `core/app.lua` 的 `battle` 场景注册
+- `dev/selftest.lua`：`battle` 场景用例、`combat rules`、`battle playthrough`、`battle item use`，以及 `fx presets` 里的战斗编排断言
+- `dev/shots.lua`：`10_battle`、`10b_battle_attack`、`14b_battle_slash`、`14c_battle_fireball`
+- `ItemManager` / `systems/item_effects.lua` 里只对战斗生效的效果（加攻/减伤/复活之类，逐个确认）
+- `data/story.json` 的 boss 任务链（`boss_quest_step`）：改写成「到达/交互」触发，或先留着但去掉战斗前置
+
+**要补（否则怪就只是装饰）**
+- 碰到怪不再进战斗 → 先做最小反馈：扣血 + 击退 + 飘字，**别让玩家一头撞进虚无**
+- 攻击键：左键现在被挖掘占用，建议「左键挖矿 / J 或空格 朝面向攻击」；判定用前向矩形或小扇形，几何量从 `Anim` 的帧尺寸推
+- 怪的 AI 现在只有 idle/chase 两态，删战斗后要补「贴脸之后做什么」：攻击间隔、受击闪白、死亡掉落
+- HUD / 快捷栏里的战斗技能要清，`data/magic.json` 明确区分「探索魔法」和「战斗魔法」
+
+**已知风险**
+- `ui/battle_panel.lua` 读的是 `enemy.quads/animConfig`，而本轮怪物已改成 `anim`，战斗界面现在只有色块占位 —— 反正下一轮就删，**不要再去适配它**
+- 存档里的 `deathCount` / `questStatus` 与战斗相关，删之前确认兼容（必要时 `Save.VERSION` +1 并写迁移）

@@ -44,8 +44,21 @@ local function clearSolid()
     Props.solidTiles = {}
 end
 
+-- 整格阻挡只用于「别在这里刷怪 / 别把传送落点选进来」；
+-- 真正挡住玩家走路的是每个 prop 自带的像素碰撞盒（见 Props.isBlocked），
+-- 这样贴图多大、箱子就多大，不会出现「人卡在半空」或者「贴着墙走不动」。
 function Props.isTileBlocked(gx, gy)
     return Props.solidTiles[gx .. "," .. gy] == true
+end
+
+function Props.isBlocked(x, y, w, h)
+    for _, p in ipairs(Props.list) do
+        local b = p.box
+        if b and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y then
+            return true
+        end
+    end
+    return false
 end
 
 function Props.clear()
@@ -69,7 +82,8 @@ local function areaIsLand(gx, gy, w, h)
 end
 
 local function addHouse(gx, gy, rng)
-    -- 3×3 格占地，整块都算实心（不能走进墙里）
+    -- 3×3 格占地（实心格用于「不刷怪」），房子贴图 72 宽，
+    -- 所以横向要摆在 3 格块的中心（gx*32+48），否则整栋房子会偏左半格。
     for y = 0, 2 do
         for x = 0, 2 do
             Map.setTile(gx + x, gy + y, "grass")
@@ -79,13 +93,18 @@ local function addHouse(gx, gy, rng)
     local variant = rng and rng:random(1, 2) or 1
     local quad = houseQuads[variant]
     local heights = { 86, 95 }
+    local w, h = 72, heights[variant]
+    local cx = gx * 32 + 48      -- 3 格块中心，贴图左右对称压在格子上
+    local base = (gy + 3) * 32   -- 底边贴齐格子下沿
     table.insert(Props.list, {
         kind = "house",
-        x = gx * 32 + 16,          -- 房子底部中点
-        y = (gy + 3) * 32,
-        w = 72,
-        h = heights[variant],
+        x = cx,
+        y = base,
+        w = w,
+        h = h,
         quad = quad,
+        -- 碰撞盒 = 贴图实际占的矩形（屋顶也算），走不进房子，也走不到屋顶上
+        box = { x = cx - w / 2, y = base - h, w = w, h = h },
     })
 end
 
@@ -98,6 +117,8 @@ local function addCrystal(gx, gy)
         x = gx * 32 + 16,
         y = gy * 32 + 30,
         size = 36,
+        -- 晶体本体不大，只挡中间一小块，绕着走不会卡住
+        box = { x = gx * 32 + 9, y = gy * 32 + 12, w = 14, h = 18 },
     })
 end
 

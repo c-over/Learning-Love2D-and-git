@@ -48,7 +48,12 @@ end
 -- 检查某个【像素坐标】是否安全 (即所在的格子不是墙)
 function Core.isPositionSafe(x, y, w, h)
     local tileSize = 32
-    
+
+    -- 房屋/水晶这类大件走「贴图级别的像素碰撞盒」，
+    -- 和贴图严丝合缝，不会再出现整格阻挡导致站在半空/走不进门口的问题
+    local Props = require("world.props")
+    if Props.isBlocked(x, y, w, h) then return false end
+
     -- 计算物体覆盖的格子范围 (扩大一圈检测，防止贴边穿透)
     local left   = math.floor(x / tileSize)
     local right  = math.floor((x + w - 0.1) / tileSize) -- -0.1 防止正好压线算进下一格
@@ -57,10 +62,6 @@ function Core.isPositionSafe(x, y, w, h)
     
     for gy = top, bottom do
         for gx = left, right do
-            -- 房屋/村子里的水晶：整格阻挡
-            local Props = require("world.props")
-            if Props.isTileBlocked(gx, gy) then return false end
-
             -- 获取该格子的地形类型
             local tile = Map.getTile(gx, gy)
 

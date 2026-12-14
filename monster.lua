@@ -2,6 +2,7 @@ local App = require("core.app")
 local EntitySpawner = require("EntitySpawner")
 local Player = require("player")
 local Core = require("core")
+local Anim = require("world.anim")
 local json = require("dkjson")
 
 -- === 1. 怪物数据（data/monsters.json） ===
@@ -23,38 +24,34 @@ end
 
 local MONSTER_DATA = loadMonsterData()
 
-local textureCache = {}
-
-local function createQuads(image, cols, rows)
-    local quads = {}
-    local iw, ih = image:getDimensions()
-    local w = iw / cols
-    local h = ih / rows
-    for i = 0, cols * rows - 1 do
-        table.insert(quads, love.graphics.newQuad(
-            (i % cols) * w, math.floor(i / cols) * h,
-            w, h, iw, ih
-        ))
-    end
-    return quads, w, h
-end
-
-local function buildVisual(def)
-    if not def.texture then return nil end
-    local image = textureCache[def.texture]
-    if not image then
-        image = love.graphics.newImage(def.texture)
-        textureCache[def.texture] = image
-    end
-    local anim = def.anim or {}
-    local quads, w, h = createQuads(image, anim.cols or 1, anim.rows or 1)
-    return { texture = image, quads = quads, w = w, h = h, animData = anim.frames or {} }
+-- 贴图定义 -> Anim 需要的 def（每个怪物一份，运行时各自 new 一份动画状态，
+-- 否则同类型的怪会共用一个帧计数器，看起来像同步踏步）
+local function animDef(def)
+    local v = def.visual
+    if type(v) ~= "table" or not v.texture then return nil end
+    local dirAxis = v.dirAxis or "col"
+    -- dirAxis = "row" 表示整张图只有一种朝向（帧排在列上），此时所有方向都取第 0 行
+    local dirIndex = v.dirIndex
+        or (dirAxis == "row" and { down = 0, up = 0, left = 0, right = 0 } or nil)
+    return {
+        path = v.texture,
+        fw = v.fw or 16,
+        fh = v.fh or 16,
+        scale = v.scale or 2,
+        ax = v.ax,
+        ay = v.ay,
+        dirAxis = dirAxis,
+        dirIndex = dirIndex,
+        mirror = v.mirror,
+        clips = v.clips or { idle = { 1 }, walk = { 1, 2, 3, 4 } },
+        fps = v.fps or 8,
+    }
 end
 
 -- === 2. 怪物模板（从数据文件构造） ===
 local monsterTypes = {}
 for _, def in ipairs(MONSTER_DATA.types or {}) do
-    local visual = buildVisual(def)
+    local v = def.visual or {}
     table.insert(monsterTypes, {
         key = def.key,
         name = def.name,
@@ -68,12 +65,11 @@ for _, def in ipairs(MONSTER_DATA.types or {}) do
         aiType = def.aiType,
         color = def.color,
         reward = def.reward,
+        fly = def.fly,
         offsetY = def.offsetY or 0,
-        w = visual and visual.w,
-        h = visual and visual.h,
-        texture = visual and visual.texture,
-        quads = visual and visual.quads,
-        animData = visual and visual.animData,
+        animDef = animDef(def),
+        w = v.boxW or 26,
+        h = v.boxH or 20,
     })
 end
 
@@ -128,14 +124,11 @@ local function makeMonster(mType, gx, gy, tileSize)
         stateTimer = 0,
         wanderDir = nil,
         
-        -- 动画与AI状态
-        texture = mType.texture,
-        quads = mType.quads,
-        animConfig = mType.animData,
-        animFrame = 1,
-        animTimer = 0,
-        visualState = "idle", 
-        offsetY = mType.offsetY or 0,
+        -- 贴图动画（每个怪一份状态）
+        anim = mType.animDef and Anim.new(mType.animDef) or nil,
+        fly = mType.fly,
+        bob = love.math.random() * math.pi * 2,
+        visualState = "idle",
         
         escapeChance = mType.escapeChance,
         aiType = mType.aiType or "default",
@@ -202,49 +195,48 @@ local Monster = EntitySpawner.new({
             end
         end
         
-        -- 更新动画帧
-        if monster.texture then
+        -- 更新动画：朝向跟着速度走，追人时走循环、发呆时待机帧
+        if monster.anim then
+            monster.bob = (monster.bob or 0) + dt * 4
+            local dir = Anim.dirFromVelocity(monster.vx, monster.vy, monster.anim.dir)
             local animKey = isMoving and "walk" or "idle"
-            
-            if monster.visualState ~= animKey then
-                monster.visualState = animKey
-                monster.animFrame = 1
-                monster.animTimer = 0
-            end
-            
-            local frames = monster.animConfig[animKey]
-            monster.animTimer = monster.animTimer + dt
-            if monster.animTimer > 0.2 then 
-                monster.animTimer = 0
-                monster.animFrame = monster.animFrame + 1
-                if monster.animFrame > #frames then monster.animFrame = 1 end
-            end
+            monster.visualState = animKey
+            Anim.tick(monster.anim, dt, dir, animKey)
         end
     end,
 
     drawFunc = function(monster, camX, camY)
-        local x = monster.x - camX
-        local y = monster.y - camY
-        
-        if monster.texture and monster.quads then
-            love.graphics.setColor(1, 1, 1)
-            if monster.state == "cooldown" then love.graphics.setColor(1, 1, 1, 0.5) end
-            
-            local frames = monster.animConfig[monster.visualState]
-            local frameIdx = frames[monster.animFrame] or 1
-            local quad = monster.quads[frameIdx]
-            
-            love.graphics.draw(monster.texture, quad, x, y + monster.offsetY)
+        -- 以「脚下中心」为锚点画：碰撞盒(monster.w/h)在脚下，贴图往上长
+        local cx = monster.x + (monster.w or 26) / 2 - camX
+        local feet = monster.y + (monster.h or 20) - camY
+        local flyOffset = 0
+        if monster.fly then flyOffset = math.sin(monster.bob or 0) * 4 - 6 end
+
+        Anim.shadow(cx, feet, (monster.w or 26) * 0.42, 4, monster.fly and 0.12 or 0.18)
+
+        if monster.anim then
+            local alpha = (monster.state == "cooldown") and 0.55 or 1
+            Anim.draw(monster.anim, cx, feet + flyOffset, { alpha = alpha })
         else
             if monster.state == "chase" then love.graphics.setColor(1, 0, 0)
             elseif monster.state == "cooldown" then love.graphics.setColor(monster.color[1], monster.color[2], monster.color[3], 0.3)
-            else love.graphics.setColor(monster.color) end
-            love.graphics.rectangle("fill", x, y, monster.w, monster.h)
+            else love.graphics.setColor(monster.color or { 1, 0, 1 }) end
+            love.graphics.rectangle("fill", monster.x - camX, monster.y - camY, monster.w, monster.h)
+            love.graphics.setColor(1, 1, 1)
         end
-        
-        love.graphics.setColor(1,1,1)
-        love.graphics.print(monster.name, x, y - 20)
-        if monster.state == "chase" then love.graphics.print("!", x + 10, y - 35) end
+
+        -- 名字挂在头顶：用贴图帧高算，换素材也不会压到脸上
+        local headY = feet - 48 + flyOffset
+        if monster.anim then
+            headY = feet - monster.anim.fh * (monster.anim.scale or 2) + flyOffset - 4
+        end
+        love.graphics.setColor(1, 1, 1, 0.85)
+        love.graphics.print(monster.name, cx - 16, headY)
+        if monster.state == "chase" then
+            love.graphics.setColor(1, 0.85, 0.2)
+            love.graphics.print("!", cx + 8, headY - 14)
+        end
+        love.graphics.setColor(1, 1, 1)
     end
 })
 
@@ -267,10 +259,12 @@ function Monster.spawnBoss(targetX, targetY)
     -- 搜索半径设为 100 格 (3200像素)，确保能找到陆地
     local safeX, safeY = Core.findSpawnPoint(targetX, targetY, 100)
     
+    local bv = bossTemplate.visual or {}
     local boss = {
         x = safeX,
         y = safeY,
-        w = bossTemplate.width or 64, h = bossTemplate.height or 64,
+        w = bv.boxW or bossTemplate.width or 56,
+        h = bv.boxH or bossTemplate.height or 34,
         color = bossTemplate.color or { 0.8, 0, 0 },
         name = bossTemplate.name or "魔王",
         level = bossTemplate.level or 10,
@@ -284,6 +278,10 @@ function Monster.spawnBoss(targetX, targetY)
         escapeChance = bossTemplate.escapeChance or 0,
         aiType = bossTemplate.aiType,
         reward = bossTemplate.reward,
+
+        anim = animDef(bossTemplate) and Anim.new(animDef(bossTemplate)) or nil,
+        bob = 0,
+        visualState = "idle",
 
         stateTimer = 0,
         wanderDir = nil,
