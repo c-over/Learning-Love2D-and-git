@@ -25,7 +25,9 @@ local function initDefaults()
 end
 
 function Player.save()
-    Config.updatePlayer(Player.data)
+    -- Player.data 与 Config.data.player 是同一张表；存档格式由 systems/save.lua 决定
+    Config.data.player = Player.data
+    Config.save()
 end
 
 function Player.load()

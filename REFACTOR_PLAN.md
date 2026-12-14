@@ -183,12 +183,30 @@ firstgame2/
 - 冒烟测试 21 → 23 项：`world camera + mining`（屏幕中心→玩家坐标往返、真实挖一棵树后地形变草地且产出掉落物）、`creative paint`（画笔→吸管→橡皮三连，验证画与点落在同一格）。
 - 截图新增 `02c_game_mining.png`（进度条画在目标格上方、60% 黄色填充）；`02_game_hud.png` 与改动前一致。
 
+### 2026-12-14：P4 第一步（存档 schema 显式化）
+
+原来的存档是「把运行态整张表序列化，再把 userdata/函数/anim 抠掉」。后果是：加一个运行时字段就可能悄悄进档；读旧档靠 `pairs` 合并碰运气；`equipment`/`vx`/`vy` 这类每帧重算的东西也一直躺在文件里。
+
+- 新增 `systems/save.lua`（238）：存档的唯一出入口。
+  - `Save.collect(runtime)` —— 按**白名单**从运行态摘出要存的字段，构造带 `version` 的纯数据表；
+  - `Save.apply(data, store)` —— 反向写入运行态，就地改 `Config.data`，保证 `Player.data` 与 `Config.data.player` 仍是同一张表；
+  - `Save.read/write` —— 文件 IO + 解析失败兜底；版本号不同只提示、按当前 schema 迁移。
+- 明确「派生字段不落盘」：`attack/defense/maxHp/maxMp/speed/equipment/anim/w/h/vx/vy` 全部剔除，读档后由 `Player.recalcStats` + `Game.load` 重建（装备本来就在背包的 `equipSlot` 里）。
+- 明确「临时状态不落盘」：`buffs`（回合数/秒数）不再存。影响：存档时身上中的毒不会带到下次启动，这比原来"带着 poison 计时器跨会话"更合理。
+- `config.lua` 从 132 → 84 行，退化为内存持有者（`Config.data`）+ 薄接口；读写全交给 `Save`。修掉一处隐患：`Settings.init` 每次进设置页都会 `Config.load()` 重新读盘，会用旧档覆盖内存里还没落盘的进度——现在 `Config.loaded` 保证只读一次。
+- `Player.save()` 改为直接 `Config.save()`（两者本来就是同一张表，不再逐字段拷贝）。
+- 新增 `--savecheck`：读真实存档 → 按当前 schema 重写 → 退出，用于以后 schema 变更时升级存档。
+- 冒烟 23 → 26 项：`save schema`（派生字段不得进档、`_` 开头字段过滤、progress 只留基本类型、任务/背包白名单）、`save roundtrip`（写临时档读回、字段不丢、不碰正式档）、`real save migration`（用真实 `save.json` 迁移后与原值逐项比对）。
+- 已有存档已从 v1 迁移到 v2（迁移前备份在 `%TEMP%\save_v1_backup.json`）。验证方式：检出 `4602d0e` 旧代码 + 同一份 v1 存档跑 `--shots`，`02_game_hud.png` 与新代码逐像素同景——出生点与地形没有因为迁移而改变。
+
 ### 遗留（下一步）
 
-1. 存档 schema 仍是直接序列化运行态（`config.lua` 的 `cleanDataForSave` 是权宜之计）——这是 P4 的第一件事。
+1. 存档写入不是原子的（直接覆盖 `save.json`），断电/崩溃可能留下半截文件。下一步改成「写 `save.tmp` 再替换」。
 2. 滚动条/右键菜单/拖拽的命中区（`checkScrollbarPress` 用了 ±10px 的宽容边）只有单元级验证，手感仍需人工过一次。
 3. `dev/` 里的 AssetViewer / CreativeMenu 仍和发行代码在同一层，P5 才收进开关后面。
-4. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过；`monster`/`pickup` 仍直接 require 各系统，调用靠 `Core` 传参。
+4. 世界层还剩 `map.lua`（地图绘制与地形生成混在一个文件）、`core.lua`、`monster.lua`、`pickup.lua` 没盘过。
+5. P4 的下一件：把 `data/items.json` / `recipes.json` / `magic.json` / `story.json` 变成唯一内容来源，`ItemManager`/`Crafting`/`MagicManager` 只做索引。
+
 
 
 

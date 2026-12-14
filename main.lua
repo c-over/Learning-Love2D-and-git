@@ -49,9 +49,12 @@ local Shots = require("dev.shots")
 function love.load(args)
     local smoke = hasFlag(args, "--smoke")
     local shots = hasFlag(args, "--shots")
+    local savecheck = hasFlag(args, "--savecheck")
     if smoke or shots then
         -- 测试模式不落盘：避免冒烟/截图改掉真实存档
         Config.saveEnabled = false
+    end
+    if smoke or shots or savecheck then
         -- 出错时把堆栈打到控制台并退出，而不是停在蓝屏
         love.errorhandler = function(msg)
             io.stderr:write("[DEV ERROR] " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")
@@ -103,6 +106,11 @@ function love.load(args)
         require("dev.selftest").run()
     elseif shots then
         Shots.start()
+    elseif savecheck then
+        -- --savecheck：读真实存档 -> 按当前 schema 重写一遍 -> 退出（用于升级存档格式）
+        Config.save()
+        print("[DEV] save.json 已按当前 schema 重写")
+        love.event.quit(0)
     end
 end
 

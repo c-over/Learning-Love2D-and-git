@@ -466,6 +466,111 @@ function SelfTest.run()
         App.flags.creative = false
     end)
 
+    -- 存档 schema：只写显式字段、派生字段一律不落盘、旧档能迁移
+    checkAction("save schema", function()
+        local Save = require("systems.save")
+
+        local runtime = {
+            player = {
+                name = "Tester", level = 3, hp = 150, mp = 20, exp = 42, gold = 999,
+                attack = 99, defense = 77, maxHp = 300, maxMp = 100, speed = 500,
+                x = 100, y = -200, seedX = 123, deathCount = 2, questStatus = "active",
+                anim = { image = "stub" }, equipment = { head = { id = 6 } },
+                buffs = { poison = { turns = 2 } },
+                quests = { { id = "q1", name = "讨伐", description = "杀掉魔王" }, { id = "q2" }, 42 },
+                progress = { boss_quest_step = 1, killed = 2, bad = function() end, _tmp = 1 },
+            },
+            inventory = {
+                { id = 1, count = 3, equipSlot = nil, _cache = {} },
+                { id = 4, count = 1, equipSlot = "main_hand" },
+                { no_id = true },
+            },
+            settings = { volume = 40, language = "en", junk = true },
+        }
+
+        local data = Save.collect(runtime)
+        for _, k in ipairs({ "attack", "defense", "maxHp", "maxMp", "speed", "anim", "equipment", "buffs" }) do
+            if data.player[k] ~= nil then error("派生/运行态字段被写进存档: " .. k) end
+        end
+        if data.player.progress.bad ~= nil or data.player.progress._tmp ~= nil then
+            error("progress 里混进了非基本类型")
+        end
+        if data.player.progress.boss_quest_step ~= 1 then error("progress 丢了") end
+        if #data.player.quests ~= 2 then error("任务列表过滤不对") end
+        if #data.inventory ~= 2 then error("背包列表过滤不对") end
+        if data.inventory[1]._cache ~= nil then error("背包带了临时字段") end
+        if data.inventory[2].equipSlot ~= "main_hand" then error("equipSlot 没保留") end
+        if data.settings.volume ~= 40 then error("设置没保留") end
+
+        -- 旧档（无 version、缺字段）迁移
+        local store = { player = {}, settings = {}, inventory = {} }
+        Save.apply({
+            player = {
+                level = 3, hp = 150, mp = 20, exp = 42, gold = 999, x = 100, y = -200, seedX = 123,
+                questStatus = "active",
+                quests = { { id = "q1", name = "讨伐", description = "杀掉魔王" } },
+                progress = { boss_quest_step = 1 },
+            },
+            inventory = { { id = 1, count = 3 } },
+            settings = { volume = 40, language = "en" },
+        }, store)
+
+        if store.player.level ~= 3 or store.player.hp ~= 150 then error("apply 没读回数值") end
+        if store.player.name ~= "Hero" then error("缺失字段没有用默认值补") end
+        if store.player.attack ~= nil then error("apply 不该凭空造派生字段") end
+        if #store.player.quests ~= 1 then error("任务没恢复") end
+        if store.player.progress.boss_quest_step ~= 1 then error("剧情变量没恢复") end
+        if #store.inventory ~= 1 or store.inventory[1].count ~= 3 then error("背包没恢复") end
+        if store.inventory[1].equipSlot ~= nil then error("equipSlot 被写成了非 nil 值") end
+    end)
+
+    -- 真实文件往返（写临时档，读完删掉，不碰正式存档）
+    checkAction("save roundtrip", function()
+        local Save = require("systems.save")
+        local file = "save_test.json"
+        local data = {
+            version = Save.VERSION,
+            settings = { volume = 5, language = "zh" },
+            player = { level = 2, hp = 110, mp = 30, exp = 7, gold = 5, x = 1, y = 2,
+                quests = { { id = "q", name = "n" } }, progress = { a = 1 } },
+            inventory = { { id = 4, count = 1, equipSlot = "main_hand" } },
+        }
+        if not Save.write(data, file) then error("写测试档失败") end
+        local back = Save.read(file)
+        love.filesystem.remove(file)
+
+        if type(back) ~= "table" then error("读回测试档失败") end
+        if back.version ~= Save.VERSION then error("版本号没写进去") end
+        if back.player.exp ~= 7 then error("往返丢了玩家字段") end
+        if back.inventory[1].equipSlot ~= "main_hand" then error("往返丢了装备槽") end
+    end)
+
+    -- 真实存档迁移保真度 + 生成 v2 预览（不碰真实档）
+    checkAction("real save migration", function()
+        local Save = require("systems.save")
+        local raw = Save.read() -- 真实 save.json（可能不存在）
+        if not raw then return end
+
+        local store = { player = {}, settings = {}, inventory = {} }
+        Save.apply(raw, store)
+
+        local rawP = raw.player or {}
+        if store.player.level ~= rawP.level then error("level 迁移后变了") end
+        if store.player.name ~= rawP.name then error("name 迁移后变了") end
+        if store.player.gold ~= rawP.gold then error("gold 迁移后变了") end
+        if rawP.seedX and store.player.seedX ~= rawP.seedX then error("seedX 迁移后变了") end
+        if store.settings.volume ~= (raw.settings or {}).volume then error("volume 迁移后变了") end
+        if type(raw.inventory) == "table" and #store.inventory ~= #raw.inventory then
+            error("背包条目数迁移后变了")
+        end
+
+        -- 把迁移结果按 v2 schema 写一份预览，供人工核对（不写 save.json）
+        Save.write(Save.collect({ player = store.player, inventory = store.inventory, settings = store.settings }),
+            "save_v2_preview.json")
+        print(string.format("  [migration] v%s -> lv%d exp%d gold%d 背包%d",
+            tostring(raw.version or 1), store.player.level, store.player.exp, store.player.gold, #store.inventory))
+    end)
+
     local failed = 0
     for _, r in ipairs(results) do
         if not r.ok then failed = failed + 1 end
