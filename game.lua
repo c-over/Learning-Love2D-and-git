@@ -16,12 +16,16 @@ local Merchant = require("merchant")
 local ShopUI = require("shop_ui")
 local Pickup = require("pickup")
 local Battle = require("battle")
+local Props = require("world.props")
+local Anchors = require("world.anchors")
+local Crystal = require("world.crystal")
 
 local Game = {}
 
 Game.tileSize = 32
 Game.player = nil
 Game.nearMerchant = nil
+Game.nearCrystal = nil
 Game.isMoving = false
 
 -- ===== 掉落 =====
@@ -81,6 +85,10 @@ function Game.load()
     if not Player.data.respawnX or not Player.data.respawnY then
         require("config").setRespawn(safeX, safeY)
     end
+
+    -- 世界内容：村庄/木桥/天然水晶（按扇区生成，走到哪补到哪）
+    Props.ensureAround(Player.data.x, Player.data.y)
+    Crystal.reset()
 
     -- 运行时字段（不进存档）
     Player.data.w = Player.data.w or 16
@@ -144,14 +152,22 @@ function Game.update(dt)
     })
 
     Game.nearMerchant = Merchant.checkCollision(Game.player)
+
+    Props.ensureAround(Game.player.x, Game.player.y)
+    Crystal.update(dt)
+    Game.nearCrystal = Props.nearestCrystal(Game.player.x, Game.player.y, 64)
 end
 
 -- ===== 绘制 =====
 function Game.draw()
     Camera.follow(Game.player)
 
-    -- 1. 地图
+    -- 1. 地图（水面、地面、树石）
     Map.draw(Camera.x, Camera.y)
+
+    -- 1.5 桥面与房屋（桥压在水上、房子压在草地上）
+    Props.drawGround(Camera.x, Camera.y)
+    Props.drawBuildings(Camera.x, Camera.y)
 
     -- 2. 玩家
     local spriteOffset = (32 - Game.player.w) / 2
@@ -169,10 +185,18 @@ function Game.draw()
     if Game.nearMerchant then
         love.graphics.setColor(1, 1, 1)
         love.graphics.print("按 Z 键与 " .. Merchant.displayName(Game.nearMerchant) .. " 交谈", 200, 50)
+    elseif Game.nearCrystal then
+        love.graphics.setColor(0.55, 1, 0.9)
+        love.graphics.print("按 Z 使用传送水晶（不耗魔力）", 200, 76)
+        love.graphics.setColor(1, 1, 1)
     end
 
     -- 4. 工具层：挖掘进度
     Mining.draw(Camera, Game.tileSize)
+
+    -- 4.2 水晶（天然水晶 + 玩家锚点）盖在角色之上，避免人被晶体挡住
+    Props.drawCrystals(Camera.x, Camera.y)
+    Anchors.draw(Camera.x, Camera.y)
 
     -- 4.5 特效层（贴图动画 + 粒子）：压在世界与实体之上、HUD 之下
     require("EffectManager").draw(Camera.x, Camera.y)
@@ -187,6 +211,24 @@ function Game.keypressed(key)
     -- 1. 商人交互
     if key == "z" and Game.nearMerchant then
         ShopUI.open(Game.nearMerchant)
+        return
+    end
+
+    -- 天然传送水晶：不耗魔力，传到「另一座水晶」；只有这一座时就回出生点
+    if key == "z" and Game.nearCrystal then
+        local Teleport = require("systems.teleport")
+        local target = Props.otherCrystal(Game.nearCrystal, Game.player.x, Game.player.y)
+        local tx, ty
+        if target then
+            tx, ty = Props.landingNear(target)
+            if not tx then tx, ty = target.x, target.y end
+        else
+            tx, ty = Teleport.spawn()
+        end
+        local ok, msg = Teleport.teleportTo(tx, ty, { free = true, noSave = true })
+        if not ok then
+            require("ui.floats").add(msg, Game.player.x, Game.player.y - 40, { 1, 0.5, 0.5 })
+        end
         return
     end
 

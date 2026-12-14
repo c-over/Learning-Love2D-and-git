@@ -30,10 +30,19 @@ function Core.getDistance(objA, objB)
 end
 
 -- 检查某个【格子】是否阻挡
+-- 除了地形，房屋/水晶这些 props 也算（怪物生成、传送落点搜索都靠它）
 function Core.isSolidTile(gx, gy)
     if not Map then Map = require("map") end
     local tile = Map.getTile(gx, gy)
-    return Map.isSolid(tile)
+    if Map.isSolid(tile) then return true end
+
+    local Props = require("world.props")
+    if Props.isTileBlocked(gx, gy) then return true end
+
+    local Anchors = require("world.anchors")
+    if Anchors.isTileBlocked(gx, gy) then return true end
+
+    return false
 end
 
 -- 检查某个【像素坐标】是否安全 (即所在的格子不是墙)
@@ -48,9 +57,18 @@ function Core.isPositionSafe(x, y, w, h)
     
     for gy = top, bottom do
         for gx = left, right do
+            -- 房屋/村子里的水晶：整格阻挡
+            local Props = require("world.props")
+            if Props.isTileBlocked(gx, gy) then return false end
+
             -- 获取该格子的地形类型
             local tile = Map.getTile(gx, gy)
-            
+
+            -- 桥面：水格不再阻挡（桥就是用来过水的）
+            if tile == "water" and Props.isOnBridge(x, y, w, h) then
+                tile = nil
+            end
+
             -- 获取该格子的精确碰撞盒
             local box = Map.getTileCollision(tile, gx, gy)
             
@@ -68,6 +86,11 @@ function Core.isPositionSafe(x, y, w, h)
             end
         end
     end
+
+    -- 锚点水晶用一小块碰撞盒，不占整格，贴着走过去不会卡住
+    local Anchors = require("world.anchors")
+    if Anchors.isBlocked(x, y, w, h) then return false end
+
     return true
 end
 

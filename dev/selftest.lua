@@ -1061,6 +1061,184 @@ function SelfTest.run()
     end)
 
     -- 物品使用效果走注册表：解析是数据、失败原因要能说出来
+    -- 世界内容：村庄/木桥/天然水晶按扇区生成，同一个扇区重生成必须一模一样
+    checkAction("props generation", function()
+        local Props = require("world.props")
+
+        Props.clear()
+        Props.ensureAround(0, 0)
+        local n = #Props.list
+        if n == 0 then error("出生点附近既没有村庄也没有桥") end
+
+        local snapshot = {}
+        for i, p in ipairs(Props.list) do
+            snapshot[i] = string.format("%s@%d,%d", p.kind, math.floor(p.x), math.floor(p.y))
+        end
+
+        Props.clear()
+        Props.ensureAround(0, 0)
+        if #Props.list ~= n then error("同一扇区重新生成后数量变了") end
+        for i = 1, n do
+            local p = Props.list[i]
+            local again = string.format("%s@%d,%d", p.kind, math.floor(p.x), math.floor(p.y))
+            if again ~= snapshot[i] then error("同一扇区重新生成后位置变了: " .. snapshot[i] .. " -> " .. again) end
+        end
+
+        local Props2 = require("world.props")
+        local crystals = Props2.crystals()
+        if #crystals > 0 then
+            local c = crystals[1]
+            local gx, gy = math.floor(c.x / 32), math.floor(c.y / 32)
+            if not Props2.isTileBlocked(gx, gy) then error("天然水晶没有碰撞格") end
+        end
+    end)
+
+    -- 玩家自己放的锚点：朝面向让出一格、不压在玩家身上、而且真的挡人
+    checkAction("anchor collision", function()
+        local Player = require("player")
+        local Config = require("config")
+        local Teleport = require("systems.teleport")
+        local Anchors = require("world.anchors")
+        local Core = require("core")
+
+        Config.data.anchors = {}
+        Player.data.level = 1
+        Player.data.anim = Player.data.anim or {}
+        Player.data.anim.dir = "down"
+
+        -- 找一个四周都空的位置当测试点（世界是程序生成的，不能假设某个坐标是空地）
+        local spot
+        for r = 0, 40 do
+            for gx0 = -r, r do
+                for gy0 = -r, r do
+                    if math.max(math.abs(gx0), math.abs(gy0)) == r then
+                        if not Core.isSolidTile(gx0, gy0) and not Core.isSolidTile(gx0, gy0 + 1)
+                            and not Core.isSolidTile(gx0 + 1, gy0) and not Core.isSolidTile(gx0 - 1, gy0) then
+                            spot = { gx0, gy0 }
+                            break
+                        end
+                    end
+                end
+                if spot then break end
+            end
+            if spot then break end
+        end
+        if not spot then error("附近找不到空地做锚点测试") end
+        Player.data.x, Player.data.y = spot[1] * 32 + 8, spot[2] * 32 + 8
+
+        local ax, ay = Teleport.anchorCell()
+        if not ax or not ay then error("锚点找不到放得下的格子") end
+        local gx, gy = math.floor(ax / 32), math.floor(ay / 32)
+        if gx == math.floor(Player.data.x / 32) and gy == math.floor(Player.data.y / 32) then
+            error("锚点放在玩家自己脚下")
+        end
+        local ok = Teleport.placeAnchor(ax, ay)
+        if not ok then error("锚点放置失败") end
+        if Anchors.count() ~= 1 then error("锚点数量不对") end
+        if not Core.isSolidTile(gx, gy) then error("放好的锚点格子不挡人（怪物/落点会踩进来）") end
+
+        local w, h = Player.data.w or 16, Player.data.h or 20
+        if Anchors.isBlocked(Player.data.x, Player.data.y, w, h) then
+            error("锚点碰撞盒压在玩家身上")
+        end
+        if not Core.isPositionSafe(Player.data.x, Player.data.y, w, h) then
+            error("站在自己放的锚点旁边反而不能站")
+        end
+
+        Config.data.anchors = {}
+        Player.data.x, Player.data.y = 0, 0
+        Player.data.anim.dir = "down"
+    end)
+
+    -- 沙地上挖穿石头，底下必须还是沙地（以前会被写回 grass）
+    checkAction("sand ground restored", function()
+        local App = require("core.app")
+        local Game = require("game")
+        local Map = require("map")
+        local Camera = require("world.camera")
+        local Mining = require("systems.mining")
+        local Pickup = require("pickup")
+
+        App.switchTo("game")
+        for _ = 1, 4 do App.update(1 / 60) end
+
+        Camera.follow(Game.player)
+        local ts = Game.tileSize
+        local pgx = math.floor(Game.player.x / ts)
+        local pgy = math.floor(Game.player.y / ts)
+
+        -- 挖掘距离只有 100px，所以只在脚下几个格子里找（找不到沙就临时装成沙地，
+        -- 反正这一条要验证的是「挖穿后按 groundTypeAt 还原」这条线）
+        local target
+        for r = 1, 2 do
+            for dx = -r, r do
+                for _, dy in ipairs({ -r, r }) do
+                    local gx, gy = pgx + dx, pgy + dy
+                    if Map.getTile(gx, gy) ~= "water"
+                        and Map.groundTypeAt and Map.groundTypeAt(gx, gy) == "sand" then
+                        target = { gx = gx, gy = gy }
+                        break
+                    end
+                end
+                if target then break end
+            end
+            if target then break end
+        end
+
+        local restoreGround = nil
+        if not target then
+            target = { gx = pgx + 1, gy = pgy }
+            Map.setTile(target.gx, target.gy, "grass")
+            if Map.groundTypeAt(target.gx, target.gy) ~= "sand" then
+                restoreGround = Map.groundTypeAt
+                Map.groundTypeAt = function() return "sand" end
+            end
+        end
+
+        Map.setTile(target.gx, target.gy, "rock")
+        local sx, sy = Camera.toScreen(target.gx * ts + ts / 2, target.gy * ts + ts / 2)
+        love.mouse.setPosition(sx, sy)
+        Mining.update(3.0, {
+            player = Game.player, camera = Camera, tileSize = ts, map = Map,
+            toolEfficiency = function() return 1 end, mouseDown = true,
+        })
+        love.mouse.setPosition(0, 0)
+
+        local after = Map.getTile(target.gx, target.gy)
+        if restoreGround then Map.groundTypeAt = restoreGround end
+        if after ~= "sand" then
+            error("沙地上的石头挖完后变成了 " .. tostring(after))
+        end
+        Map.setTile(target.gx, target.gy, "grass")
+    end)
+
+    -- 天然水晶：不耗魔力，传到另一座水晶，落点必须能站人
+    checkAction("crystal free teleport", function()
+        local Props = require("world.props")
+        local Player = require("player")
+        local Teleport = require("systems.teleport")
+        local Core = require("core")
+
+        Props.ensureAround(Player.data.x, Player.data.y)
+        local c = Props.crystals()[1]
+        if c then
+            Player.data.mp = 0
+            local lx, ly = Props.landingNear(c)
+            if not lx then error("水晶旁边没有能站人的格子") end
+            local ok = Teleport.teleportTo(lx, ly, { free = true, noSave = true })
+            if not ok then error("水晶免费传送失败") end
+            if Player.data.mp ~= 0 then error("免费传送扣了蓝") end
+            local w, h = Player.data.w or 16, Player.data.h or 20
+            if not Core.isPositionSafe(Player.data.x, Player.data.y, w, h) then
+                error("水晶落点不能站人")
+            end
+            local d = math.abs(Player.data.x - c.x) + math.abs(Player.data.y - c.y)
+            if d > 64 then error("落点离水晶太远: " .. d) end
+        else
+            print("[SKIP] 附近没有天然水晶，跳过水晶传送用例")
+        end
+    end)
+
     checkAction("item effects", function()
         local ItemManager = require("ItemManager")
         local ItemEffects = require("systems.item_effects")

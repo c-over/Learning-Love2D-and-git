@@ -70,13 +70,56 @@ function Teleport.nextAnchorLevel()
     return level
 end
 
+-- 锚点水晶现在是真的摆在世界里的，所以不能放在玩家脚下（会把人卡住）。
+-- 规则：朝玩家面朝的方向让出一格，对齐到格子坐标；那一格必须能站人。
+function Teleport.anchorCell()
+    local Core = require("core")
+    local ts = 32
+    local px, py = Player.data.x or 0, Player.data.y or 0
+    local pw, ph = Player.data.w or 16, Player.data.h or 20
+    local dir = (Player.data.anim and Player.data.anim.dir) or "down"
+
+    local fx, fy = 0, 1
+    if dir == "up" then fx, fy = 0, -1
+    elseif dir == "left" then fx, fy = -1, 0
+    elseif dir == "right" then fx, fy = 1, 0 end
+
+    local pgx, pgy = math.floor(px / ts), math.floor(py / ts)
+
+    -- 先看正前方一格，再看左右、后面；都不行就往外扩一圈（身边围满东西时也能放）
+    local candidates = {}
+    for r = 1, 2 do
+        for dx = -r, r do
+            for dy = -r, r do
+                if math.max(math.abs(dx), math.abs(dy)) == r then
+                    candidates[#candidates + 1] = { dx = dx, dy = dy,
+                        score = (dx * fx + dy * fy) * 2 - r * 0.5 }
+                end
+            end
+        end
+    end
+    table.sort(candidates, function(a, b) return a.score > b.score end)
+
+    for _, c in ipairs(candidates) do
+        local gx, gy = pgx + c.dx, pgy + c.dy
+        local box = { x = gx * ts + 9, y = gy * ts + 12, w = 14, h = 18 }
+        local overlapsPlayer = px < box.x + box.w and px + pw > box.x
+            and py < box.y + box.h and py + ph > box.y
+        if not Core.isSolidTile(gx, gy) and not overlapsPlayer then
+            return gx * ts, gy * ts
+        end
+    end
+    return nil, nil
+end
+
 function Teleport.placeAnchor(x, y)
     local ok, msg = Teleport.canPlace()
     if not ok then return false, msg end
 
     local anchors = Teleport.anchors()
-    local ax = x or (Player.data.x or 0)
-    local ay = y or (Player.data.y or 0)
+    local ax, ay = x, y
+    if not ax or not ay then ax, ay = Teleport.anchorCell() end
+    if not ax or not ay then return false, "附近没有能放锚点的空地" end
     table.insert(anchors, { x = ax, y = ay })
     Config.save()
 

@@ -13,6 +13,10 @@ Shots.framesLeft = 0
 Shots.shotPending = false
 
 local function gotoEntry(entry)
+    -- 每张图默认关掉调试开关，避免上一张（世界地图调试）的红框/面板漏到后面几屏
+    local App = require("core.app")
+    App.flags.debug = false
+
     if entry.setup then
         local ok, err = pcall(entry.setup)
         if not ok then print("[SHOT] setup 失败 " .. entry.file .. ": " .. tostring(err)) end
@@ -281,6 +285,81 @@ function Shots.start()
                 })
                 Player.data.mp = Player.data.maxMp
                 Combat.useSkill(MagicManager.get(2))
+            end,
+        },
+        {
+            -- 村庄：房屋 + 天然传送水晶（传过去站旁边拍）
+            scene = "game", file = "15_village.png", frames = 40,
+            setup = function()
+                local Game = require("game")
+                local Player = require("player")
+                local Props = require("world.props")
+                Props.ensureAround(Player.data.x, Player.data.y)
+                local c = Props.crystals()[1]
+                if c then
+                    local lx, ly = Props.landingNear(c)
+                    Player.data.x, Player.data.y = lx or c.x, ly or (c.y + 40)
+                end
+            end,
+        },
+        {
+            -- 木桥：站到桥中间，能看到水面上的桥面和护栏
+            scene = "game", file = "15b_bridge.png", frames = 40,
+            setup = function()
+                local Player = require("player")
+                local Props = require("world.props")
+                local br
+                local Map = require("map")
+                local ts = 32
+                -- 先随手找几个水点（世界是噪音生成的，水可能离出生点很远），
+                -- 再到水边补扇区，看这片水有没有被架上桥
+                local tries = 0
+                while not br and tries < 10 do
+                    tries = tries + 1
+                    local wx, wy
+                    for _ = 1, 1200 do
+                        local gx = love.math.random(-120, 120)
+                        local gy = love.math.random(-120, 120)
+                        if Map.getTile(gx, gy) == "water" then
+                            wx, wy = gx * ts, gy * ts
+                            break
+                        end
+                    end
+                    if wx then
+                        Props.ensureAround(wx, wy)
+                        for _, p in ipairs(Props.list) do
+                            if p.kind == "bridge" then br = p break end
+                        end
+                    end
+                end
+                if br then
+                    Player.data.x = br.x + br.w / 2
+                    Player.data.y = br.y + br.h / 2
+                else
+                    print("[SHOT] 没找到木桥，15b 会退回当前场景")
+                end
+            end,
+        },
+        {
+            -- 世界里玩家自己放的锚点水晶：看得见、挡人
+            scene = "game", file = "16_anchor_world.png", frames = 60,
+            setup = function()
+                local Player = require("player")
+                local Config = require("config")
+                local Props = require("world.props")
+                local Teleport = require("systems.teleport")
+                Props.ensureAround(0, 0)
+                -- 回村子里放锚点，画面比站在桥上好看，也顺便验证锚点不和水晶抢位置
+                local c = Props.crystals()[1]
+                if c then
+                    local lx, ly = Props.landingNear(c)
+                    Player.data.x, Player.data.y = lx or c.x, ly or (c.y + 32)
+                end
+                Config.data.anchors = {}
+                Player.data.level = 99
+                Player.data.anim = Player.data.anim or {}
+                Player.data.anim.dir = "down"
+                Teleport.placeAnchor(Teleport.anchorCell())
             end,
         },
     }

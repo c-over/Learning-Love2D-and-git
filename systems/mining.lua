@@ -71,7 +71,9 @@ function Mining.update(dt, ctx)
 
     if st.timer >= st.maxTime then
         if Mining.onMine then Mining.onMine(gx, gy, tile) end
-        ctx.map.setTile(gx, gy, "grass")
+        -- 恢复成这一格本来的地面（沙漠还是沙，草原才是草），不是一律 grass
+        local ground = (ctx.map.groundTypeAt and ctx.map.groundTypeAt(gx, gy)) or "grass"
+        ctx.map.setTile(gx, gy, ground)
         Mining.reset()
     end
 end

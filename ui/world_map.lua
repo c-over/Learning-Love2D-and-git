@@ -232,6 +232,27 @@ local function drawMarkers()
         end
     end
 
+    -- 村子里的天然传送水晶 + 房屋（只画去过的区域，和地形遮挡规则一致）
+    local Props = require("world.props")
+    local Exploration = require("systems.exploration")
+    for _, p in ipairs(Props.houses()) do
+        local hx, hy = markerFor(p.x, p.y)
+        local gx, gy = math.floor(p.x / ts), math.floor(p.y / ts)
+        if hx and Exploration.isTileVisited(gx, gy) then
+            local S2 = Coords.scale
+            local hc = Coords.toScreen(hx + WorldMap.scale / 2, hy + WorldMap.scale / 2)
+            love.graphics.setColor(0.85, 0.62, 0.35, 0.9)
+            love.graphics.rectangle("fill", hc - 3 * S2, hc - 3 * S2, 6 * S2, 6 * S2, 1 * S2)
+        end
+    end
+    for _, c in ipairs(Props.crystals()) do
+        local cx2, cy2 = markerFor(c.x, c.y)
+        local gx, gy = math.floor(c.x / ts), math.floor(c.y / ts)
+        if cx2 and Exploration.isTileVisited(gx, gy) then
+            drawMarker(cx2 + WorldMap.scale / 2, cy2 + WorldMap.scale / 2, 5, { 0.35, 1, 0.9 })
+        end
+    end
+
     -- 玩家
     local px, py = Player.data.x or 0, Player.data.y or 0
     local gx, gy = markerFor(px, py)

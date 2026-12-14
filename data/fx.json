@@ -152,17 +152,7 @@
           0.95,
           1
         ],
-        "alpha": 0.85
-      },
-      {
-        "effect": "glow_orb",
-        "scale": 0.9,
-        "delay": 0.03,
-        "color": [
-          0.4,
-          0.9,
-          1
-        ]
+        "alpha": 0.6
       },
       {
         "effect": "sparkle",

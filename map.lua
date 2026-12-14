@@ -9,6 +9,7 @@ Map.seedY = 0
 -- 1. 加载素材
 local tilesetImage = love.graphics.newImage("assets/tiles.png")
 tilesetImage:setFilter("nearest", "nearest")
+Map.tilesetImage = tilesetImage
 
 -- 素材源大小 (16px) 和 间距 (1px)
 Map.sourceSize = 16
@@ -27,7 +28,8 @@ local T = {
     flower= { x=30, y=9 },   -- 花
     
     -- 道路
-    road  = { x=9, y=1 },  
+    road  = { x=6, y=1 },  -- 土路（原来的浅色地砖留给室内地板用
+    plank = { x=10, y=1 }, -- 木板（木桥桥面用）
     
     -- === 沙地九宫格 ===
     sand_C  = { x=8, y=22 }, -- 中间
@@ -79,6 +81,14 @@ end
 
 -- 渲染层级
 Map.layerOrder = { "water", "sand", "grass", "road", "flower", "rock", "tree" }
+
+-- 直接画一块瓦片（给 props / 室内之类"不属于地形网格"的东西用）
+function Map.drawTile(name, x, y, scale)
+    local q = Map.quads[name]
+    if not q then return end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(Map.tilesetImage, q, x, y, 0, scale or Map.drawScale, scale or Map.drawScale)
+end
 
 Map.data = {}
 
@@ -142,6 +152,13 @@ function Map.getTile(gx, gy)
     -- 陆地细节
     local detail = love.math.noise(nx * 0.1, ny * 0.1)
 
+    -- 道路：低频噪声的窄带，形成一条条弯弯曲曲、无限延伸的土路。
+    -- 只落在陆地上，沙漠和草原都有，宽度大约 1–2 格。
+    local pathNoise = math.abs(love.math.noise(nx * 0.009 + 4200, ny * 0.009 + 4200) - 0.5)
+    if pathNoise < 0.009 then
+        return "road"
+    end
+
     -- A. 沙漠 (干燥区)
     if moisture < 0.3 then
         if detail > 0.8 then return "rock" -- 沙漠岩石
@@ -183,11 +200,21 @@ local function checkConnect(tile, targetType)
     return tile == targetType
 end
 
--- 辅助：获取该位置的基础地面类型 (用于决定石头下面垫什么)
+-- 该格子的「基础地面」：沙漠垫沙、湿润区垫草。
+-- 挖掉石头/树以后要恢复成这个地面，而不是一律写 grass
+--（这就是「沙地上的石头挖掉变草地」的根因）。
+function Map.groundTypeAt(gx, gy)
+    local nx, ny = gx + Map.seedX, gy + Map.seedY
+    local moisture = love.math.noise(nx * 0.005 + 1000, ny * 0.005 + 1000)
+    if moisture < 0.3 then return "sand" end
+    return "grass"
+end
+
+-- 兼容旧调用：拿已经加过种子的噪声坐标
 local function getGroundType(nx, ny)
     local moisture = love.math.noise(nx * 0.005 + 1000, ny * 0.005 + 1000)
-    if moisture < 0.3 then return "sand" -- 干燥区(沙漠)垫沙子
-    else return "grass" end -- 湿润区垫草地
+    if moisture < 0.3 then return "sand"
+    else return "grass" end
 end
 
 -- === 绘制函数 ===
