@@ -1,3 +1,4 @@
+local App = require("core.app")
 -- title.lua
 local Layout = require("layout")
 local Settings = require("settings")
@@ -30,7 +31,7 @@ local function refreshButtonList()
     table.insert(Title.buttons, {
         x = startX, y = startY, w = btnW, h = btnH,
         text = "开始游戏",
-        onClick = function() currentScene = "game" end
+        onClick = function() App.switchTo("game") end
     })
 
     -- 2. 设置
@@ -38,8 +39,8 @@ local function refreshButtonList()
         x = startX, y = startY + gap, w = btnW, h = btnH,
         text = "系统设置",
         onClick = function() 
-            currentScene = "settings" 
-            Settings.init(bgMusic) -- 重新读取配置
+            App.switchTo("settings") 
+            Settings.init(App.audio.music) -- 重新读取配置
         end
     })
 
@@ -51,7 +52,7 @@ local function refreshButtonList()
     })
 
     -- Debug 按钮
-    if debugMode then
+    if App.flags.debug then
         table.insert(Title.buttons, {
             x = startX, y = startY + gap * 3, w = btnW, h = btnH,
             -- [修改] 按钮文字和回调
@@ -59,16 +60,16 @@ local function refreshButtonList()
             onClick = function()
                 local AssetViewer = require("AssetViewer")
                 AssetViewer.load() -- 加载资源
-                currentScene = "asset_viewer"
+                App.switchTo("asset_viewer")
             end
         })
     end
     
-    lastDebugModeState = debugMode
+    lastDebugModeState = App.flags.debug
 end
 
 function Title.load()
-    currentScene = "title"
+    App.switchTo("title")
     refreshButtonList()
 
     if not background then
@@ -79,7 +80,7 @@ function Title.load()
 end
 
 function Title.update(dt)
-    if debugMode ~= lastDebugModeState then
+    if App.flags.debug ~= lastDebugModeState then
         refreshButtonList()
     end
 end
@@ -101,7 +102,7 @@ function Title.draw()
         love.graphics.rectangle("fill", 0, 0, w, h)
     end
     
-    if currentScene == "title" then
+    if App.scene == "title" then
         -- 2. 绘制大标题
         local vTitleX, vTitleY = Layout.virtualWidth / 2, 150
         local sTitleX, sTitleY = Layout.toScreen(vTitleX, vTitleY)
@@ -173,8 +174,7 @@ end
 function Title.mousepressed(x, y, button)
     if button == 1 then
         local result = Layout.mousepressed(x, y, button, Title.buttons)
-        -- 如果按钮返回了场景名，可能需要传递出去，但在 main.lua 架构里
-        -- 主要是靠修改全局 currentScene 变量
+        -- 如果按钮返回了场景名，可能需要传递出去，场景切换由 App.switchTo() 统一处理
     end
 end
 

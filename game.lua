@@ -1,3 +1,4 @@
+local App = require("core.app")
 -- game.lua
 local Game = {}
 Game.keys = {}
@@ -37,7 +38,7 @@ function Game.load()
     Game.wallThreshold = 0.40
     
     -- 加载音效
-    Game.coinSound = love.audio.newSource("assets/sounds/coin.wav", "static")
+    Game.coinSound = App.audio.coin
 
     -- 确保 Player.data 存在 (由 main.lua 中的 Player.load() 初始化)
     if not Player.data then Player.data = {} end
@@ -150,13 +151,13 @@ function Game.update(dt)
     local isMoving = Core.updatePlayerMovement(Game.player, dt, Game.tileSize)
     PlayerAnimation.update(Game.player.anim, dt, isMoving, {"down","up","right","left"})
     Monster.update(dt, Game.player, Game.tileSize, Core)
-    Pickup.update(dt, Game.player, Game.tileSize, Core, coinSound)
+    Pickup.update(dt, Game.player, Game.tileSize, Core, App.audio.coin)
     local i, monster = Monster.checkCollision(Game.player, Core.aabbOverlap)
     if i then
         Battle.enterBattle(i, monster)
     end
     -- [创造模式交互]
-    if creativeMode and not GameUI.isHovering then
+    if App.flags.creative and not GameUI.isHovering then
         local mx, my = love.mouse.getPosition()
         local camX = Game.player.x - love.graphics.getWidth()/2
         local camY = Game.player.y - love.graphics.getHeight()/2
@@ -292,7 +293,7 @@ function Game.draw()
         love.graphics.print("按 Z 键与 "..Game.nearMerchant.name.." 交谈", 200, 50)
     end
     -- DEBUG、绘制框选区域和预览
-    if creativeMode then
+    if App.flags.creative then
         local CM = CreativeManager
         if CM.selection.active then
             local camX = Game.player.x - love.graphics.getWidth()/2
@@ -335,7 +336,7 @@ function Game.keypressed(key)
     local GameUI = require("game_ui")
 
     -- === 分支 A: 创造模式逻辑 ===
-    if creativeMode then
+    if App.flags.creative then
         local CreativeManager = require("CreativeManager")
         
         -- Tab / E: 打开素材查看器 (充当创造模式背包)
@@ -343,7 +344,7 @@ function Game.keypressed(key)
             local AssetViewer = require("AssetViewer")
             AssetViewer.load() -- 重新加载以确保数据最新
             AssetViewer.currentMode = "tiles" -- 默认进入地图素材页
-            currentScene = "asset_viewer"
+            App.switchTo("asset_viewer")
             return
         end
         
@@ -356,13 +357,13 @@ function Game.keypressed(key)
             return
         end
         
-        -- 数字键: 切换创造模式快捷栏 (GameUI 会处理 creativeMode 标记)
+        -- 数字键: 切换创造模式快捷栏 (GameUI 会处理 App.flags.creative 标记)
         if GameUI.keypressed(key) then return end
         
         -- ESC: 打开系统菜单 (可选，或者直接不响应)
         if key == "escape" then
             require("PauseMenu").activeTab = "system"
-            currentScene = "menu"
+            App.switchTo("menu")
             return
         end
         
@@ -386,7 +387,7 @@ function Game.keypressed(key)
     -- 3. 打开/关闭 菜单
     if key == "tab" or key == "e" then
         require("PauseMenu").activeTab = "item" -- 默认打开背包
-        currentScene = "menu"
+        App.switchTo("menu")
         return
     end
 
@@ -400,12 +401,12 @@ function Game.keypressed(key)
         end
         -- 2. 如果当前是空闲状态，才打开系统菜单
         require("PauseMenu").activeTab = "system"
-        currentScene = "menu"
+        App.switchTo("menu")
         return
     end
     
     -- 4. 其他调试键 (仅 Debug 开启且非创造模式)
-    if debugMode then
+    if App.flags.debug then
         -- 可以在这里加一些临时测试键，比如 K 键自杀测试死亡逻辑
         if key == "k" then
             local Player = require("player")
@@ -415,7 +416,7 @@ function Game.keypressed(key)
 end
 
 function Game.mousemoved(x, y)
-    if currentScene == "player" then
+    if App.scene == "player" then
         Player.mousemoved(x, y)
     end
 end

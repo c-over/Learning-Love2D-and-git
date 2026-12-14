@@ -1,3 +1,4 @@
+local App = require("core.app")
 local Layout = require("layout")
 local Inventory = require("inventory")
 local ItemManager = require("ItemManager")
@@ -44,7 +45,7 @@ ShopUI.buttons = {
             local Config = require("config")
             Config.save()
             print("离开商店，自动保存")
-            currentScene = ShopUI.previousScene or "game"
+            App.switchTo(ShopUI.previousScene or "game")
         end
     }
 }
@@ -62,7 +63,7 @@ UIGrid.config("shop_sell", GRID_CONFIG)
 
 function ShopUI.open(merchant)
     ShopUI.merchant = merchant
-    ShopUI.previousScene = currentScene
+    ShopUI.previousScene = App.scene
     ShopUI.activeTab = 1
     
     -- [新增] 构建当前商人的价格查询表
@@ -76,7 +77,7 @@ function ShopUI.open(merchant)
         end
     end
     
-    currentScene = "shop"
+    App.switchTo("shop")
 end
 
 -- [修改] 获取卖出价格
@@ -445,7 +446,7 @@ end
 --------------------------------------------------
 function ShopUI.keypressed(key)
     if key == "escape" then
-        currentScene = ShopUI.previousScene or "game"
+        App.switchTo(ShopUI.previousScene or "game")
     elseif key == "1" or key == "2" or key == "3" then
         ShopUI.activeTab = tonumber(key)
         UIGrid.page = 1

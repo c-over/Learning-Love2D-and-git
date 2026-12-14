@@ -1,3 +1,4 @@
+local App = require("core.app")
 local Battle = {}
 local Player = require("player")
 local Config = require("config")
@@ -11,15 +12,15 @@ local EffectManager = require("EffectManager")
 -- 启动
 function Battle.start(enemyPayload, enemyIndex, onResolve)
     BattleMenu.init(enemyPayload, enemyIndex, onResolve)
-    if bossMusic and BattleMenu.state.enemy.isBoss then bgMusic:pause(); bossMusic:play() end
-    currentScene = "battle"
+    if App.audio.boss and BattleMenu.state.enemy.isBoss then App.audio.music:pause(); App.audio.boss:play() end
+    App.switchTo("battle")
     BattleMenu.addLog("遭遇了 " .. BattleMenu.state.enemy.name)
 end
 
 function Battle.resolveBattle(result)
-    if bossMusic and bossMusic:isPlaying() then bossMusic:stop(); bgMusic:play() end
+    if App.audio.boss and App.audio.boss:isPlaying() then App.audio.boss:stop(); App.audio.music:play() end
     if BattleMenu.state.onResolve then BattleMenu.state.onResolve(result, BattleMenu.state.enemyIndex) end
-    if currentScene == "battle" then currentScene = "game" end
+    if App.scene == "battle" then App.switchTo("game") end
 end
 
 -- === 玩家行动 ===
@@ -253,7 +254,7 @@ function Battle.enterBattle(i, m)
                     "魔王已被击败！快回去找商人领赏。"
                 )
             else Player.gainExp(m.level*20); Player.addGold(m.level*5) end
-        elseif res.result=="lose" then currentScene="gameover"
+        elseif res.result=="lose" then App.switchTo("gameover")
         elseif res.result=="escape" then m.cooldown=5 end
     end)
 end

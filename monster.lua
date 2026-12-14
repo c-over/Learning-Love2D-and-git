@@ -1,3 +1,4 @@
+local App = require("core.app")
 local EntitySpawner = require("EntitySpawner")
 local Player = require("player")
 local Core = require("core")
@@ -161,7 +162,7 @@ local Monster = EntitySpawner.new({
 
         -- [修改] 隐身逻辑 (包含 Debug 模式)
         local effectiveRange = monster.detectionRange
-        if Player.hasBuff("invisible") or debugMode then
+        if Player.hasBuff("invisible") or App.flags.debug then
             effectiveRange = 0 -- 彻底无视
         end
 

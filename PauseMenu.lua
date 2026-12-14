@@ -1,3 +1,4 @@
+local App = require("core.app")
 local PauseMenu = {}
 
 local Layout = require("layout")
@@ -586,7 +587,7 @@ function PauseMenu.keypressed(key)
     -- 常用退出键: ESC, E (背包默认键), Tab
     if key == "escape" or key == "e" or key == "tab" then
         -- 关闭菜单，返回游戏场景
-        currentScene = "game"
+        App.switchTo("game")
     end
     
     -- 如果未来想支持键盘切换标签页 (Q/R 翻页)，可以在这里加：
@@ -613,8 +614,8 @@ function PauseMenu.mousepressed(x, y, button)
         local bx = 30
         local by = 40 + (i-1) * 60
         if vx >= bx and vx <= bx + SIDEBAR_W - 20 and vy >= by and vy <= by + 40 then
-            PlayButtonSound()
-            if btn.key == "exit" then Config.save(); currentScene = "title"; return end
+            App.audio.playButton()
+            if btn.key == "exit" then Config.save(); App.switchTo("title"); return end
             PauseMenu.activeTab = btn.key
             UIGrid.scrollOffset = 0
             UIGrid.hideActionMenu()
@@ -644,7 +645,7 @@ function PauseMenu.mousepressed(x, y, button)
         for i, title in ipairs(itemTabs) do
             local tx = tabStartX + (i-1) * 90
             if vx >= tx and vx <= tx + 80 and vy >= tabY and vy <= tabY + 30 then
-                PlayButtonSound()
+                App.audio.playButton()
                 PauseMenu.itemSubTab = i; UIGrid.scrollOffset = 0; UIGrid.hideActionMenu(); return
             end
         end
@@ -653,7 +654,7 @@ function PauseMenu.mousepressed(x, y, button)
         if PauseMenu.sortBtnRect then
             local b = PauseMenu.sortBtnRect
             if vx>=b.x and vx<=b.x+b.w and vy>=b.y and vy<=b.y+b.h then
-                PlayButtonSound()
+                App.audio.playButton()
                 Inventory:sort()
                 if GameUI.addFloatText then GameUI.addFloatText("背包已整理", tipX, tipY, {0,1,0}) end
                 return
@@ -726,7 +727,7 @@ function PauseMenu.mousepressed(x, y, button)
                     local suffix = isShift and " x10" or ""
                     
                     -- Debug 添加
-                    if debugMode and def.stackable then
+                    if App.flags.debug and def.stackable then
                          local addCount = isShift and 100 or 1
                          table.insert(options, {text="Debug: 加"..addCount, action=function()
                              Inventory:addItem(item.id, addCount, def.category)
@@ -761,7 +762,7 @@ function PauseMenu.mousepressed(x, y, button)
                                 if GameUI.addFloatText then 
                                     GameUI.addFloatText(msg, Player.data.x, Player.data.y - 40, {0,1,0}) 
                                 end
-                                currentScene = "game"
+                                App.switchTo("game")
                             else
                                 -- [视觉] 失败 -> 飘在鼠标位置 -> 留菜单
                                 if GameUI.addFloatText then 
@@ -809,7 +810,7 @@ function PauseMenu.mousepressed(x, y, button)
             local displayList = PauseMenu.visibleRecipes or {}
             
             if index > 0 and index <= #displayList then
-                PlayButtonSound()
+                App.audio.playButton()
                 local recipe = displayList[index]
                 local loop = isShift and 5 or 1
                 local success = 0
@@ -849,7 +850,7 @@ function PauseMenu.mousepressed(x, y, button)
             local index = math.floor((vy - startY) / unitH) + 1
             
             if index > 0 and index <= #spells then
-                    PlayButtonSound()
+                    App.audio.playButton()
                local spell = spells[index]
                    -- [情况 A] 可以在菜单使用 (如治疗、Buff)
                if spell.menuUsable then
@@ -860,7 +861,7 @@ function PauseMenu.mousepressed(x, y, button)
                                -- 传玩家的世界坐标
                                GameUI.addFloatText(msg, Player.data.x, Player.data.y - 40, {0,1,0}) 
                            end
-                       currentScene = "game"
+                       App.switchTo("game")
                    else
                            -- 2. 失败 (如满血): 留在菜单，飘字显示在鼠标位置 (虚拟坐标)
                            if GameUI.addFloatText then 

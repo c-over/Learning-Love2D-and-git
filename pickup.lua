@@ -1,3 +1,4 @@
+local App = require("core.app")
 local EntitySpawner = require("EntitySpawner")
 local ItemManager = require("ItemManager")
 local Player = require("player")
@@ -74,7 +75,7 @@ local Pickup = EntitySpawner.new({
             GameUI.addFloatText(text, item.x, item.y - 30, color)
             
             -- 播放音效 (如果有)
-            if coinSound then coinSound:stop(); coinSound:play() end
+            if App.audio.coin then App.audio.coin:stop(); App.audio.coin:play() end
             
             -- 标记移除
             item.life = -1 

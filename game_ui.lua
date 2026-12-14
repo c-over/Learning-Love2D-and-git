@@ -1,3 +1,4 @@
+local App = require("core.app")
 local GameUI = {}
 local Map = require("map")
 local Player = require("player")
@@ -64,7 +65,7 @@ local function getHotbarItems()
 end
 
 function GameUI.useHotbarSlot(index)
-    if creativeMode then
+    if App.flags.creative then
         -- 切换画笔
         local tile = CreativeManager.hotbar[index]
         if tile then
@@ -119,7 +120,7 @@ function GameUI.drawFloatTexts()
     -- 只有在 "game" 或 "battle" 场景，且不是在菜单覆盖下时，才应用摄像机
     -- 但你的需求是：快捷栏使用(在游戏里) -> 玩家头顶；菜单使用 -> 屏幕顶部
     -- 我们可以通过判断当前场景来决定
-    local useCamera = (currentScene == "game" or currentScene == "battle")
+    local useCamera = (App.scene == "game" or App.scene == "battle")
     
     local camX, camY = 0, 0
     if useCamera and package.loaded["game"] and package.loaded["game"].player then
@@ -376,7 +377,7 @@ function GameUI.draw()
         love.graphics.setLineWidth(2)
         love.graphics.rectangle("line", sx, sy, ss, ss, 4)
         -- === 内容绘制 ===
-        if creativeMode then
+        if App.flags.creative then
             -- [创造模式] 绘制 Tile
             local tileKey = CreativeManager.hotbar[i]
             if tileKey then

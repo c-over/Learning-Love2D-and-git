@@ -1,3 +1,4 @@
+local App = require("core.app")
 local CreativeMenu = {}
 local Layout = require("layout")
 local UIGrid = require("UIGrid")
@@ -93,7 +94,7 @@ function CreativeMenu.mousepressed(x, y, button)
             if button == 1 then
                 -- 左键：设为画笔
                 CreativeManager.selectedTile = key
-                currentScene = "game" -- 选完直接回游戏开始画
+                App.switchTo("game") -- 选完直接回游戏开始画
             elseif button == 2 then
                 -- 右键：放入快捷栏第1格 (或轮询空位)
                 -- 这里简单处理：放入当前选中的快捷栏位? 没有选中概念。
@@ -122,7 +123,7 @@ end
 
 function CreativeMenu.keypressed(key)
     if key == "escape" or key == "e" or key == "tab" then
-        currentScene = "game"
+        App.switchTo("game")
     end
 end
 

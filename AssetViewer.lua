@@ -1,3 +1,4 @@
+local App = require("core.app")
 local AssetViewer = {}
 local Map = require("map")
 local Layout = require("layout")
@@ -649,7 +650,7 @@ function AssetViewer.mousepressed(x, y, button)
                     require("game_ui").addFloatText("画笔: " .. TileState.selectedName, x, y, {0,1,0})
                 end
                 -- 自动返回游戏以便立即绘制
-                currentScene = "game"
+                App.switchTo("game")
                 
             elseif button == 2 then
                 -- 右键: 放入快捷栏第1格 (或提示选择槽位)
@@ -724,7 +725,7 @@ end
 -- 返回逻辑
 function AssetViewer.keypressed(key)
     if key == "escape" or key == "e" or key == "tab" then
-        currentScene = "game"
+        App.switchTo("game")
     end
 end
 return AssetViewer

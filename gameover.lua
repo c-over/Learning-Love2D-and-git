@@ -1,3 +1,4 @@
+local App = require("core.app")
 -- gameover.lua
 local Layout = require("layout")
 local Config = require("config")
@@ -25,7 +26,7 @@ function GameOver.load()
                 
                 -- 2. 保存并返回标题
                 Config.save()
-                currentScene = "title"
+                App.switchTo("title")
             end
         }
     }

@@ -90,7 +90,24 @@ firstgame2/
 - 本仓库现在没有 `.gitignore`（已补），`assets/*.zip` 是原始素材包，不入库。
 - GitHub 上的 `Learning-Love2D-and-git` 没有 `Map.lua` 大小写冲突问题（该冲突只在远端 HEAD 里），本地 `firstgame2` 只有 `map.lua`，无需处理。
 
-## 五、下一步
+## 五、进度
 
-1. 装 LÖVE 11.x，跑通基线。
-2. 我给 `core/app.lua` 和 `main.lua` 的瘦身版，先在 `title ↔ game ↔ battle` 三个场景上验证 P1/P2，跑通后再铺开。
+### 2026-12-14：P1 + P2 主体完成
+
+- 新增 `core/app.lua`（场景注册/切换、转场、输入分发、全局钩子）、`core/scene.lua`（场景工厂，补齐统一接口）、`core/assets.lua`（字体/音效/音乐的唯一装载入口）。
+- `main.lua` 从 356 行 / 满屏 if-else 降到 128 行，只做装配与回调转发。
+- `scenes/` 下 9 个场景适配器（title/game/battle/shop/menu/settings/gameover/asset_viewer/creative_menu），取代原 `main.lua` 的场景分发。
+- 全局 `currentScene` 归零（基线共 88 处引用），读改 `App.scene`，写改 `App.switchTo()`。
+- `debugMode` / `creativeMode` → `App.flags.debug` / `App.flags.creative`。
+- `bgMusic` / `bossMusic` / `coinSound` / `PlayButtonSound` → `App.audio.music` / `.boss` / `.coin` / `.playButton`（`Settings` 仍是局部参数，调用处传 `App.audio.music`）。
+- 开发工具收进 `dev/`：`debug_overlay`（原 F3 面板）、`selftest`（`love . --smoke` 冒烟测试）。
+- 顺带修掉两个真实 bug：战斗中任意按键会调用不存在的 `Battle.keypressed`（崩溃）；创造模式素材库只画不接输入（进得去出不来）。
+
+### 遗留（下一步）
+
+1. `Fonts` 仍是 `App.fonts` 的全局别名，等 `App.fonts.*` 全量替换后删掉别名。
+2. `PauseMenu`(900)、`battle` + `BattleMenu`(868)、`shop_ui`(600) 三处上帝文件尚未拆（P3）。
+3. 各系统仍是 require 直连 + 模块内自持状态，尚未抽 service 层。
+4. 存档 schema 仍是直接序列化运行态。
+5. 每次改动后跑 `love . --smoke` 做回归；它目前会顺带写一次存档，后续给 smoke 加 no-save 开关。
+

@@ -1,3 +1,4 @@
+local App = require("core.app")
 local Layout = {}
 
 Layout.virtualWidth = 800
@@ -58,7 +59,7 @@ end
 -- 用于在 debug 模式下可视化逻辑判定区域
 -- x, y, w, h: 虚拟坐标
 function Layout.drawDebugBox(x, y, w, h)
-    if not debugMode then return end -- 依赖全局 debugMode 变量
+    if not App.flags.debug then return end -- 依赖全局 App.flags.debug 变量
 
     local sx, sy = Layout.toScreen(x, y)
     local sw, sh = Layout.toScreen(w, h)
@@ -95,7 +96,7 @@ function Layout.mousepressed(x, y, button, buttons)
     for i, btn in ipairs(buttons) do
         if x >= btn.x and x <= btn.x + btn.w and
            y >= btn.y and y <= btn.y + btn.h then
-            if PlayButtonSound then PlayButtonSound() end
+            if App.audio.playButton then App.audio.playButton() end
             if btn.onClick then
                 return btn.onClick()
             else

@@ -1,3 +1,4 @@
+local App = require("core.app")
 local Core = {}
 -- 延迟引用 Map，防止循环依赖问题（虽然 Lua require 会缓存，但稳妥起见）
 local Map 
@@ -95,7 +96,7 @@ function Core.updatePlayerMovement(player, dt, tileSize)
     local nextY = player.y + vy * player.speed * dt
 
     -- 穿墙逻辑 (Noclip)
-    if debugMode then
+    if App.flags.debug then
         -- 创造模式：无视碰撞，直接移动
         player.x = nextX
         player.y = nextY
